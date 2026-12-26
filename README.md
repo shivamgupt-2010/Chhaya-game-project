@@ -46,7 +46,7 @@ Chhaya-game-project/
 | Category | Status | Details |
 | :--- | :---: | :--- |
 | **5 Hero A-Pose Refs + QA** | **In Repo** | `arin`, `maya`, `devan`, `ferryman`, `krishna` + `ALL_5_POLISHED_QA.jpg` + `TEX_ATLAS_5.jpg` |
-| **5 Hero `.glb` Models** | **In Repo** | Rebuilt via `Tencent/Hunyuan3D-2.1` (`24.4 MB` total): `arin.glb` (`4.23 MB`), `maya.glb` (`3.82 MB`), `devan.glb` (`4.41 MB`), `ferryman.glb` (`5.97 MB`), `krishna.glb` (`4.98 MB`) — sculpted + Front/Back PBR atlas + smooth normals (ready for Blender 4.2 rigging on Colab CPU). |
+| **5 Hero `.glb` Models** | **In Repo** | Rebuilt via `Tencent/Hunyuan3D-2.1` (`26.7 MB` total): `arin.glb` (`5.26 MB`), `maya.glb` (`4.78 MB`), `devan.glb` (`5.73 MB`), `ferryman.glb` (`5.97 MB`), `krishna.glb` (`4.98 MB`). **`arin`, `devan`, and `maya` upgraded to V5**: spatial Z-shell face mapping (zero cracks across eyes/nose/lips), eye-socket UV alignment, 5-pass Taubin face smoothing + profile fix, clean synthesized clothing backs, and 3-map embedded PBR (`BaseColor` + `ORM` + `Normal`). |
 | **New Guardian `.glb` Models** | **2 / 5 In Repo** | **`agnikund_guardian.glb`** (`8.23 MB`, native `2K` PBR albedo + metallic/roughness, `40k` tris) & **`dharagarh_guardian.glb`** (`5.08 MB`, `170k` tris, sandstone/bronze PBR atlas) in `assets/characters/guardians/`. |
 | **Local Mobile 3D Gallery** | **In Repo** | `viewer/serve_gallery.py` + `viewer/index.html` — offline Three.js WebGL2 viewer (`http://127.0.0.1:8788/`) for spinning all local `.glb`s, inspecting PBR textures, and browsing the **CHHAYA Cast** showcase. |
 | **Archivist NPC A-Pose Ref** | **In Repo** | `assets/refs/npcs/archivist_npc_apose.jpg` (Style B studio A-pose) |
