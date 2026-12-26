@@ -1,0 +1,613 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' data: blob:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' data: blob:;" />
+<title>CHHAYA — 3D Model Gallery</title>
+<style>
+  :root {
+    --bg: #0b0d12;
+    --panel: #131722;
+    --panel2: #1a2030;
+    --border: #262f45;
+    --text: #eef1f7;
+    --muted: #8b96b0;
+    --accent: #f0a84b;
+    --accent2: #3bd1c8;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; overflow: hidden; }
+  .app { display: flex; flex-direction: column; height: 100dvh; }
+  header { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; background: var(--panel); border-bottom: 1px solid var(--border); gap: 8px; }
+  .brand { font-weight: 700; font-size: 15px; letter-spacing: 0.4px; color: var(--accent); white-space: nowrap; }
+  .sub { font-size: 11px; color: var(--muted); }
+  .tabs { display: flex; gap: 6px; }
+  .tab { background: var(--panel2); color: var(--muted); border: 1px solid var(--border); padding: 6px 10px; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer; }
+  .tab.active { background: var(--accent); color: #111; border-color: var(--accent); }
+  main { flex: 1; position: relative; min-height: 0; display: flex; flex-direction: column; }
+  #viewportWrap { position: relative; flex: 1; min-height: 240px; background: radial-gradient(circle at 50% 40%, #1d2436 0%, #0b0d12 72%); touch-action: none; }
+  canvas { display: block; width: 100%; height: 100%; }
+  .hud { position: absolute; left: 10px; top: 10px; right: 10px; display: flex; justify-content: space-between; pointer-events: none; gap: 8px; }
+  .pill { background: rgba(11,13,18,0.78); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,0.09); border-radius: 10px; padding: 6px 10px; font-size: 11px; color: var(--text); max-width: 68%; }
+  .pill b { color: var(--accent); font-size: 12px; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ctrls { display: flex; gap: 6px; pointer-events: auto; align-items: flex-start; flex-wrap: wrap; justify-content: flex-end; }
+  .btn { background: rgba(19,23,34,0.86); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 6px 9px; font-size: 11px; font-weight: 600; cursor: pointer; }
+  .btn.on { border-color: var(--accent2); color: var(--accent2); }
+  #status { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); background: rgba(11,13,18,0.85); border: 1px solid var(--border); border-radius: 99px; padding: 5px 12px; font-size: 11px; color: var(--muted); pointer-events: none; white-space: nowrap; }
+  #drawer { height: 42%; min-height: 185px; max-height: 360px; background: var(--panel); border-top: 1px solid var(--border); display: flex; flex-direction: column; }
+  .filterBar { display: flex; gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--border); overflow-x: auto; align-items: center; }
+  .chip { background: var(--panel2); color: var(--muted); border: 1px solid var(--border); border-radius: 99px; padding: 5px 10px; font-size: 11px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+  .chip.active { background: var(--accent2); color: #081214; border-color: var(--accent2); }
+  #search { flex: 1; min-width: 110px; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 5px 9px; font-size: 12px; outline: none; }
+  #list { flex: 1; overflow-y: auto; padding: 8px 10px 18px; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; align-content: start; }
+  .card { background: var(--panel2); border: 1px solid var(--border); border-radius: 10px; padding: 9px 10px; cursor: pointer; transition: border-color .15s; }
+  .card.active { border-color: var(--accent); background: #21283b; }
+  .card .cname { font-size: 12px; font-weight: 600; word-break: break-word; line-height: 1.25; }
+  .card .cmeta { font-size: 10px; color: var(--muted); margin-top: 4px; display: flex; justify-content: space-between; }
+  #refsView { display: none; flex: 1; overflow-y: auto; padding: 12px 12px 28px; }
+  #refsView.active { display: block; }
+  .secHead { font-size: 13px; font-weight: 700; color: var(--accent); margin: 14px 0 8px; letter-spacing: 0.3px; }
+  .secHead:first-child { margin-top: 2px; }
+  .charList { display: flex; flex-direction: column; gap: 12px; }
+  .charCard { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; padding: 10px; }
+  .charTop { display: flex; gap: 10px; align-items: flex-start; }
+  .charApose { width: 92px; height: 122px; object-fit: contain; background: #fff; border-radius: 10px; flex-shrink: 0; cursor: zoom-in; }
+  .charInfo { flex: 1; min-width: 0; }
+  .charInfo h3 { margin: 0 0 3px; font-size: 15px; color: var(--text); }
+  .charInfo .role { font-size: 11px; color: var(--muted); line-height: 1.35; }
+  .badge { display: inline-block; margin-top: 7px; font-size: 10px; font-weight: 700; padding: 3px 8px; border-radius: 99px; border: 1px solid var(--border); }
+  .badge.built { background: rgba(59,209,200,0.16); color: var(--accent2); border-color: rgba(59,209,200,0.45); }
+  .badge.ref { background: rgba(240,168,75,0.15); color: var(--accent); border-color: rgba(240,168,75,0.45); }
+  .charTurn { width: 100%; height: auto; display: block; margin-top: 9px; border-radius: 8px; background: #161b26; cursor: zoom-in; }
+  .turnHint { font-size: 10px; color: var(--muted); margin-top: 4px; }
+  .jumpBtn { margin-top: 8px; background: var(--panel2); color: var(--accent2); border: 1px solid rgba(59,209,200,0.45); border-radius: 8px; padding: 6px 10px; font-size: 11px; font-weight: 600; cursor: pointer; }
+  .refGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; }
+  .refCard { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+  .refCard img { width: 100%; height: auto; display: block; background: #fff; cursor: zoom-in; }
+  .refCard.dark img { background: #111; }
+  .refCard.wide { grid-column: 1 / -1; }
+  .refCap { padding: 7px 9px; font-size: 11px; }
+  .refCap b { color: var(--accent); display: block; }
+  .refCap span { color: var(--muted); font-size: 10px; }
+  .modal { position: fixed; inset: 0; background: rgba(0,0,0,0.92); display: none; align-items: center; justify-content: center; z-index: 50; padding: 12px; }
+  .modal.open { display: flex; }
+  .modal img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 8px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div>
+      <div class="brand">CHHAYA 3D GALLERY</div>
+      <div class="sub" id="countSub">Loading phone models…</div>
+    </div>
+    <div class="tabs">
+      <button class="tab active" id="tab3d" type="button">3D Models</button>
+      <button class="tab" id="tabRefs" type="button">CHHAYA Cast</button>
+    </div>
+  </header>
+
+  <main id="view3d">
+    <div id="viewportWrap">
+      <canvas id="c"></canvas>
+      <div class="hud">
+        <div class="pill">
+          <b id="curName">Select a model</b>
+          <span id="curStats">Drag to rotate · Pinch to zoom</span>
+        </div>
+        <div class="ctrls">
+          <button class="btn on" id="btnSpin" type="button">Spin</button>
+          <button class="btn" id="btnWire" type="button">Wire</button>
+          <button class="btn" id="btnLight" type="button">Key+</button>
+          <button class="btn" id="btnReset" type="button">Reset</button>
+        </div>
+      </div>
+      <div id="status">Initializing WebGL…</div>
+    </div>
+
+    <div id="drawer">
+      <div class="filterBar" id="filterBar">
+        <button class="chip active" data-cat="all" type="button">All</button>
+        <button class="chip" data-cat="chhaya" type="button">CHHAYA (New)</button>
+        <button class="chip" data-cat="game" type="button">Game</button>
+        <button class="chip" data-cat="dharagarh" type="button">Dharagarh</button>
+        <button class="chip" data-cat="props" type="button">Props</button>
+        <input id="search" type="search" placeholder="Search model…" />
+      </div>
+      <div id="list"></div>
+    </div>
+  </main>
+
+  <div id="refsView">
+    <div id="charContainer"></div>
+    <div class="secHead">Textures, UV Atlases &amp; PBR Sheets</div>
+    <div class="refGrid" id="refGrid"></div>
+  </div>
+</div>
+
+<div class="modal" id="imgModal"><img id="modalImg" alt="Preview" /></div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "/libs/three.module.js"
+  }
+}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from '/libs/loaders/GLTFLoader.js';
+
+const canvas = document.getElementById('c');
+const wrap = document.getElementById('viewportWrap');
+const statusEl = document.getElementById('status');
+const curNameEl = document.getElementById('curName');
+const curStatsEl = document.getElementById('curStats');
+const listEl = document.getElementById('list');
+const countSub = document.getElementById('countSub');
+const searchEl = document.getElementById('search');
+
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, preserveDrawingBuffer: true, failIfMajorPerformanceCaveat: false, powerPreference: 'default' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.NoToneMapping;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x141a29);
+// Procedural studio IBL so metallic PBR gold/bronze/stone GLBs reflect cleanly offline
+{
+  const envCanvas = document.createElement('canvas');
+  envCanvas.width = 256; envCanvas.height = 128;
+  const ect = envCanvas.getContext('2d');
+  const grad = ect.createLinearGradient(0, 0, 0, 128);
+  grad.addColorStop(0.0, '#dcebff');
+  grad.addColorStop(0.35, '#8fa6cc');
+  grad.addColorStop(0.55, '#3b3730');
+  grad.addColorStop(1.0, '#191410');
+  ect.fillStyle = grad; ect.fillRect(0, 0, 256, 128);
+  // Warm key softbox + cool rim softbox
+  ect.fillStyle = '#fff0d0'; ect.fillRect(36, 16, 48, 30);
+  ect.fillStyle = '#88e0ff'; ect.fillRect(178, 22, 42, 28);
+  const envTex = new THREE.CanvasTexture(envCanvas);
+  envTex.mapping = THREE.EquirectangularReflectionMapping;
+  envTex.colorSpace = THREE.SRGBColorSpace;
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromEquirectangular(envTex).texture;
+  envTex.dispose();
+  pmrem.dispose();
+}
+const camera = new THREE.PerspectiveCamera(42, 1, 0.05, 500);
+
+// Studio 3-point + hemisphere lighting
+const hemi = new THREE.HemisphereLight(0xeef4ff, 0x4d3f31, 1.85);
+scene.add(hemi);
+const key = new THREE.DirectionalLight(0xfff0d4, 2.8);
+key.position.set(4, 7, 5);
+scene.add(key);
+const rim = new THREE.DirectionalLight(0x7be0ff, 1.65);
+rim.position.set(-5, 3.5, -5);
+scene.add(rim);
+const fill = new THREE.DirectionalLight(0xffd7b0, 1.15);
+fill.position.set(-3, 1.8, 4.5);
+scene.add(fill);
+
+const grid = new THREE.GridHelper(10, 20, 0x455373, 0x1e2538);
+scene.add(grid);
+const disc = new THREE.Mesh(
+  new THREE.CircleGeometry(2.6, 48),
+  new THREE.MeshBasicMaterial({ color: 0x1a2133, side: THREE.DoubleSide })
+);
+disc.rotation.x = -Math.PI / 2;
+disc.position.y = -0.005;
+scene.add(disc);
+
+const holder = new THREE.Group();
+scene.add(holder);
+
+let autoSpin = true;
+let wireframe = false;
+let brightKey = false;
+let yaw = 0.55, pitch = 0.22, dist = 3.2;
+let target = new THREE.Vector3(0, 1.0, 0);
+let currentModel = null;
+let mixer = null;
+const clock = new THREE.Clock();
+let allModels = [];
+let activeCat = 'all';
+let activeUrl = '';
+
+function updateCamera() {
+  const cp = Math.cos(pitch);
+  camera.position.set(
+    target.x + dist * cp * Math.sin(yaw),
+    target.y + dist * Math.sin(pitch),
+    target.z + dist * cp * Math.cos(yaw)
+  );
+  camera.lookAt(target);
+}
+
+function resize() {
+  const w = Math.max(1, wrap.clientWidth);
+  const h = Math.max(1, wrap.clientHeight);
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', resize);
+resize();
+
+// Touch + Mouse Orbit & Pinch Zoom
+let dragging = false, lastX = 0, lastY = 0, pinchDist = 0;
+wrap.addEventListener('pointerdown', (e) => {
+  dragging = true; lastX = e.clientX; lastY = e.clientY;
+  wrap.setPointerCapture?.(e.pointerId);
+});
+wrap.addEventListener('pointermove', (e) => {
+  if (!dragging) return;
+  const dx = e.clientX - lastX, dy = e.clientY - lastY;
+  lastX = e.clientX; lastY = e.clientY;
+  yaw -= dx * 0.011;
+  pitch = Math.max(-1.25, Math.min(1.25, pitch + dy * 0.009));
+  autoSpin = false;
+  document.getElementById('btnSpin').classList.remove('on');
+});
+wrap.addEventListener('pointerup', () => { dragging = false; });
+wrap.addEventListener('pointercancel', () => { dragging = false; });
+wrap.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  dist = Math.max(0.5, Math.min(40, dist * (1 + e.deltaY * 0.001)));
+}, { passive: false });
+wrap.addEventListener('touchstart', (e) => {
+  if (e.touches.length === 2) {
+    dragging = false;
+    pinchDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+  }
+}, { passive: true });
+wrap.addEventListener('touchmove', (e) => {
+  if (e.touches.length === 2) {
+    const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+    if (pinchDist > 0) dist = Math.max(0.5, Math.min(40, dist * (pinchDist / d)));
+    pinchDist = d;
+  }
+}, { passive: true });
+
+document.getElementById('btnSpin').addEventListener('click', (e) => {
+  autoSpin = !autoSpin;
+  e.currentTarget.classList.toggle('on', autoSpin);
+});
+document.getElementById('btnWire').addEventListener('click', (e) => {
+  wireframe = !wireframe;
+  e.currentTarget.classList.toggle('on', wireframe);
+  if (currentModel) {
+    currentModel.traverse((o) => {
+      if (o.isMesh && o.material) {
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        mats.forEach((m) => { m.wireframe = wireframe; });
+      }
+    });
+  }
+});
+document.getElementById('btnLight').addEventListener('click', (e) => {
+  brightKey = !brightKey;
+  e.currentTarget.classList.toggle('on', brightKey);
+  key.intensity = brightKey ? 3.5 : 2.2;
+  hemi.intensity = brightKey ? 2.0 : 1.35;
+  renderer.toneMappingExposure = brightKey ? 1.45 : 1.15;
+});
+document.getElementById('btnReset').addEventListener('click', () => {
+  yaw = 0.55; pitch = 0.22; autoSpin = true;
+  document.getElementById('btnSpin').classList.add('on');
+  if (currentModel) frameObject(currentModel);
+});
+
+function disposeCurrent() {
+  if (mixer) { mixer.stopAllAction(); mixer = null; }
+  if (!currentModel) return;
+  holder.remove(currentModel);
+  currentModel.traverse((o) => {
+    if (o.geometry) o.geometry.dispose();
+    if (o.material) {
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      mats.forEach((m) => {
+        for (const k of ['map','normalMap','roughnessMap','metalnessMap','emissiveMap','aoMap']) {
+          if (m[k] && m[k].dispose) m[k].dispose();
+        }
+        m.dispose();
+      });
+    }
+  });
+  currentModel = null;
+}
+
+function frameObject(obj) {
+  obj.position.set(0, 0, 0);
+  obj.scale.set(1, 1, 1);
+  obj.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(obj);
+  const size = box.getSize(new THREE.Vector3());
+  const center = box.getCenter(new THREE.Vector3());
+  const maxDim = Math.max(size.x, size.y, size.z, 0.001);
+  const scale = 2.2 / maxDim;
+  obj.scale.setScalar(scale);
+  obj.updateMatrixWorld(true);
+  box.setFromObject(obj);
+  box.getCenter(center);
+  obj.position.x -= center.x;
+  obj.position.z -= center.z;
+  obj.position.y -= box.min.y;
+  obj.updateMatrixWorld(true);
+  box.setFromObject(obj);
+  const sz = box.getSize(new THREE.Vector3());
+  target.set(0, sz.y * 0.5, 0);
+  const nd = Math.max(sz.x, sz.y, sz.z);
+  dist = Math.max(1.8, Math.min(4.6, nd * 1.48 + 0.5));
+  yaw = 0.45; pitch = 0.14;
+  updateCamera();
+  window.__dbg = {
+    scale: obj.scale.toArray(),
+    pos: obj.position.toArray(),
+    boxMin: box.min.toArray(),
+    boxMax: box.max.toArray(),
+    size: sz.toArray(),
+    cam: camera.position.toArray(),
+    target: target.toArray(),
+    dist,
+    children: obj.children.length
+  };
+}
+
+const loader = new GLTFLoader();
+let loadToken = 0;
+
+function loadModel(item) {
+  activeUrl = item.url;
+  renderList();
+  const tok = ++loadToken;
+  curNameEl.textContent = item.name;
+  curStatsEl.textContent = 'Loading ' + item.size_mb + ' MB…';
+  statusEl.textContent = 'Loading ' + item.name + '…';
+  statusEl.style.display = 'block';
+
+  loader.load(
+    item.url,
+    (gltf) => {
+      if (tok !== loadToken) return;
+      disposeCurrent();
+      const root = gltf.scene || gltf.scenes[0];
+      let tris = 0, meshes = 0, hasTex = false, bones = 0;
+      root.traverse((o) => {
+        if (o.isBone) bones++;
+        if (o.isMesh) {
+          meshes++;
+          o.frustumCulled = false;
+          const g = o.geometry;
+          if (g) tris += g.index ? g.index.count / 3 : (g.attributes.position ? g.attributes.position.count / 3 : 0);
+          const mats = Array.isArray(o.material) ? o.material : [o.material];
+          mats.forEach((m) => {
+            if (!m) return;
+            m.wireframe = wireframe;
+            if (m.map || m.normalMap) hasTex = true;
+            m.side = THREE.DoubleSide;
+            m.envMapIntensity = 0.65;
+            m.needsUpdate = true;
+          });
+        }
+      });
+      holder.add(root);
+      currentModel = root;
+      frameObject(root);
+      resize();
+      renderer.render(scene, camera);
+      if (window.__dbg) {
+        window.__dbg.calls = renderer.info.render.calls;
+        window.__dbg.tris = renderer.info.render.triangles;
+      }
+      if (gltf.animations && gltf.animations.length) {
+        mixer = new THREE.AnimationMixer(root);
+        mixer.clipAction(gltf.animations[0]).play();
+      }
+      const parts = [
+        item.size_mb + ' MB',
+        Math.round(tris).toLocaleString() + ' tris',
+        hasTex ? 'Textured' : 'Untextured',
+      ];
+      if (bones) parts.push(bones + ' bones');
+      if (gltf.animations?.length) parts.push(gltf.animations.length + ' anim');
+      curStatsEl.textContent = parts.join(' · ');
+      statusEl.style.display = 'none';
+    },
+    (ev) => {
+      if (tok !== loadToken) return;
+      if (ev.total) statusEl.textContent = 'Loading ' + Math.round((ev.loaded / ev.total) * 100) + '%';
+    },
+    (err) => {
+      if (tok !== loadToken) return;
+      curStatsEl.textContent = 'Failed to load model';
+      statusEl.textContent = 'Error: ' + (err?.message || 'load failed');
+      statusEl.style.display = 'block';
+    }
+  );
+}
+
+function renderList() {
+  const q = (searchEl.value || '').trim().toLowerCase();
+  listEl.textContent = '';
+  const items = allModels.filter((m) => (activeCat === 'all' || m.cat === activeCat) && (!q || m.name.toLowerCase().includes(q)));
+  for (const m of items) {
+    const card = document.createElement('div');
+    card.className = 'card' + (m.url === activeUrl ? ' active' : '');
+    const nm = document.createElement('div');
+    nm.className = 'cname';
+    nm.textContent = m.name;
+    const meta = document.createElement('div');
+    meta.className = 'cmeta';
+    const s1 = document.createElement('span');
+    s1.textContent = m.cat;
+    const s2 = document.createElement('span');
+    s2.textContent = m.size_mb + ' MB';
+    meta.append(s1, s2);
+    card.append(nm, meta);
+    card.addEventListener('click', () => loadModel(m));
+    listEl.append(card);
+  }
+}
+
+document.getElementById('filterBar').addEventListener('click', (e) => {
+  const chip = e.target.closest('.chip');
+  if (!chip) return;
+  activeCat = chip.dataset.cat;
+  document.querySelectorAll('.chip').forEach((c) => c.classList.toggle('active', c === chip));
+  renderList();
+});
+searchEl.addEventListener('input', renderList);
+
+// Tabs
+const tab3d = document.getElementById('tab3d');
+const tabRefs = document.getElementById('tabRefs');
+const view3d = document.getElementById('view3d');
+const refsView = document.getElementById('refsView');
+tab3d.addEventListener('click', () => {
+  tab3d.classList.add('active'); tabRefs.classList.remove('active');
+  view3d.style.display = 'flex'; refsView.classList.remove('active');
+  resize();
+});
+tabRefs.addEventListener('click', () => {
+  tabRefs.classList.add('active'); tab3d.classList.remove('active');
+  view3d.style.display = 'none'; refsView.classList.add('active');
+});
+
+const modal = document.getElementById('imgModal');
+const modalImg = document.getElementById('modalImg');
+modal.addEventListener('click', () => modal.classList.remove('open'));
+
+function openZoom(url) { modalImg.src = url; modal.classList.add('open'); }
+
+function renderCharacters(characters) {
+  const wrapEl = document.getElementById('charContainer');
+  wrapEl.textContent = '';
+  const groups = {};
+  for (const ch of characters) {
+    (groups[ch.group] = groups[ch.group] || []).push(ch);
+  }
+  for (const [gName, items] of Object.entries(groups)) {
+    const h = document.createElement('div');
+    h.className = 'secHead';
+    h.textContent = gName;
+    wrapEl.appendChild(h);
+    const list = document.createElement('div');
+    list.className = 'charList';
+    for (const ch of items) {
+      const card = document.createElement('div');
+      card.className = 'charCard';
+
+      const top = document.createElement('div');
+      top.className = 'charTop';
+      const ap = document.createElement('img');
+      ap.className = 'charApose';
+      ap.src = ch.apose;
+      ap.alt = ch.name + ' A-pose';
+      ap.loading = 'lazy';
+      ap.addEventListener('click', () => openZoom(ch.apose));
+
+      const info = document.createElement('div');
+      info.className = 'charInfo';
+      const h3 = document.createElement('h3');
+      h3.textContent = ch.name;
+      const role = document.createElement('div');
+      role.className = 'role';
+      role.textContent = ch.role;
+      const badge = document.createElement('span');
+      badge.className = 'badge ' + (ch.badge || 'ref');
+      badge.textContent = ch.status;
+      info.append(h3, role, badge);
+
+      const matched = ch.glb_match ? allModels.find((m) => m.name.toLowerCase().includes(ch.glb_match.toLowerCase())) : null;
+      if (matched) {
+        const jb = document.createElement('button');
+        jb.type = 'button';
+        jb.className = 'jumpBtn';
+        jb.textContent = ch.legacy_label || ('Open ' + matched.name + ' in 3D');
+        jb.addEventListener('click', () => {
+          tab3d.click();
+          loadModel(matched);
+        });
+        info.appendChild(document.createElement('br'));
+        info.appendChild(jb);
+      }
+
+      top.append(ap, info);
+      card.appendChild(top);
+
+      if (ch.turnaround) {
+        const tr = document.createElement('img');
+        tr.className = 'charTurn';
+        tr.src = ch.turnaround;
+        tr.alt = ch.name + ' 3D turnaround';
+        tr.loading = 'lazy';
+        tr.addEventListener('click', () => openZoom(ch.turnaround));
+        const th = document.createElement('div');
+        th.className = 'turnHint';
+        th.textContent = ch.badge === 'built'
+          ? '3D Turnaround (Front | 3/4 | Side | Back) — tap to zoom'
+          : 'Legacy Base 3D Comparison (being replaced by A-pose above) — tap to zoom';
+        card.append(tr, th);
+      }
+      list.appendChild(card);
+    }
+    wrapEl.appendChild(list);
+  }
+}
+
+function renderRefs(refs) {
+  const gridEl = document.getElementById('refGrid');
+  gridEl.textContent = '';
+  for (const r of refs) {
+    const card = document.createElement('div');
+    card.className = 'refCard' + (r.wide ? ' wide' : '') + (r.dark ? ' dark' : '');
+    const img = document.createElement('img');
+    img.src = r.url;
+    img.alt = r.title;
+    img.loading = 'lazy';
+    img.addEventListener('click', () => openZoom(r.url));
+    const cap = document.createElement('div');
+    cap.className = 'refCap';
+    const b = document.createElement('b'); b.textContent = r.title;
+    const sp = document.createElement('span'); sp.textContent = r.sub;
+    cap.append(b, sp);
+    card.append(img, cap);
+    gridEl.append(card);
+  }
+}
+
+fetch('/api/catalog').then((r) => r.json()).then((data) => {
+  allModels = data.models || [];
+  const chars = data.characters || [];
+  countSub.textContent = allModels.length + ' 3D models · ' + chars.length + ' CHHAYA characters';
+  renderList();
+  renderCharacters(chars);
+  renderRefs(data.refs || []);
+  const first = allModels.find((m) => m.name === 'agnikund_guardian.glb') || allModels.find((m) => m.cat === 'chhaya') || allModels.find((m) => m.name.includes('cronos_titan')) || allModels[0];
+  if (first) loadModel(first);
+  // Open straight onto CHHAYA Cast if URL asks for #cast
+  if (location.hash === '#cast') tabRefs.click();
+}).catch((err) => {
+  statusEl.textContent = 'Catalog error: ' + err.message;
+});
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = clock.getDelta();
+  if (mixer) mixer.update(dt);
+  if (autoSpin && currentModel) yaw += dt * 0.42;
+  updateCamera();
+  renderer.render(scene, camera);
+  if (window.__dbg) {
+    window.__dbg.calls = renderer.info.render.calls;
+    window.__dbg.tris = renderer.info.render.triangles;
+  }
+}
+animate();
+</script>
+</body>
+</html>

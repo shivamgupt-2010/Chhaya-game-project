@@ -46,9 +46,11 @@ Chhaya-game-project/
 | Category | Status | Details |
 | :--- | :---: | :--- |
 | **5 Hero A-Pose Refs + QA** | **In Repo** | `arin`, `maya`, `devan`, `ferryman`, `krishna` + `ALL_5_POLISHED_QA.jpg` + `TEX_ATLAS_5.jpg` |
-| **5 Hero `.glb` Models** | **Colab / Drive** | Built on Colab T4 (`18.86 MB`, `240k` tris). Sync from `My Drive/CHHAYA_3D_Characters/` → `assets/characters/heroes/`. |
+| **5 Hero `.glb` Models** | **In Repo** | Rebuilt via `Tencent/Hunyuan3D-2.1` (`24.4 MB` total): `arin.glb` (`4.23 MB`), `maya.glb` (`3.82 MB`), `devan.glb` (`4.41 MB`), `ferryman.glb` (`5.97 MB`), `krishna.glb` (`4.98 MB`) — sculpted + Front/Back PBR atlas + smooth normals (ready for Blender 4.2 rigging on Colab CPU). |
+| **New Guardian `.glb` Models** | **2 / 5 In Repo** | **`agnikund_guardian.glb`** (`8.23 MB`, native `2K` PBR albedo + metallic/roughness, `40k` tris) & **`dharagarh_guardian.glb`** (`5.08 MB`, `170k` tris, sandstone/bronze PBR atlas) in `assets/characters/guardians/`. |
+| **Local Mobile 3D Gallery** | **In Repo** | `viewer/serve_gallery.py` + `viewer/index.html` — offline Three.js WebGL2 viewer (`http://127.0.0.1:8788/`) for spinning all local `.glb`s, inspecting PBR textures, and browsing the **CHHAYA Cast** showcase. |
 | **Archivist NPC A-Pose Ref** | **In Repo** | `assets/refs/npcs/archivist_npc_apose.jpg` (Style B studio A-pose) |
-| **New Guardian & NPC A-Pose Refs** | **Colab Cell 2B Ready** | `agnikund_guardian`, `dharagarh_guardian`, `jalmandal_avatar`, `vayushikhar_guardian`, `akashlok_sentinel`, `temple_priest_npc`, `heritage_guide_npc` (local generator hit transient 503 capacity; Cell 2B auto-generates any missing refs on Colab GPU). |
+| **New Guardian & NPC A-Pose Refs** | **2 / 7 In Repo** | **`agnikund_guardian_apose.png`** (`864×1152`) & **`dharagarh_guardian_apose.png`** (`1024×1024`) are QA-passed in `assets/refs/guardians/`. Remaining 5 (`jalmandal_avatar`, `vayushikhar_guardian`, `akashlok_sentinel`, `temple_priest_npc`, `heritage_guide_npc`) auto-generate in Colab Cell 2B if missing. |
 | **10 Legacy Game `.glb`s** | **In Repo** | `the_gada`, `trishul`, `agnikund_guardian_base`, `dharagarh_statue_base`, `krishna_3`, `birds`, `orange_fish`, `green_fish`, `fish`, `village_house` (`~28 MB`) |
 | **6 Kingdom PBR Sets (48 Maps)** | **In Repo** | Seamless `1024×1024` domain-warped organic stone/metal/emissive maps: `Albedo (sRGB)`, `Normal (OpenGL +Y)`, `Height`, `Roughness`, `AO`, `Metallic`, `ORM`, `Emissive` + `PBR_6_KINGDOMS_SHEET.jpg` |
 | **12 Hindi Lip-Sync Viseme Specs** | **In Repo** | `assets/audio/lipsync_templates/` aligned with `v4_shotlist_86s.json` |
