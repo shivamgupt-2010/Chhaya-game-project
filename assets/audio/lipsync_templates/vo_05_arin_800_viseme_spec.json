@@ -1,0 +1,29 @@
+{
+  "id": "vo_05_arin_800",
+  "character": "arin",
+  "emotion": "dry_deadpan",
+  "t_in": 22.8,
+  "text_hi": "उस पर मेरे आठ सौ बाकी हैं।",
+  "text_en": "He still owes me eight hundred.",
+  "viseme_sequence_hint": [
+    "U",
+    "SS",
+    "MBP",
+    "RR",
+    "MBP",
+    "E",
+    "RR",
+    "E",
+    "AA",
+    "TH",
+    "SS",
+    "O",
+    "MBP",
+    "AA",
+    "I",
+    "AA",
+    "E",
+    "NN"
+  ],
+  "note": "Feed matching Indic Parler-TTS .wav to lipsync_indic_parler.py for frame-exact cues."
+}

@@ -1,0 +1,26 @@
+{
+  "id": "vo_08_maya_water",
+  "character": "maya",
+  "emotion": "terrified_urgent",
+  "t_in": 43.2,
+  "text_hi": "उस पर भरोसा मत करना!",
+  "text_en": "Don't trust it!",
+  "viseme_sequence_hint": [
+    "U",
+    "SS",
+    "MBP",
+    "RR",
+    "MBP",
+    "RR",
+    "O",
+    "SS",
+    "AA",
+    "MBP",
+    "TH",
+    "AA",
+    "RR",
+    "NN",
+    "AA"
+  ],
+  "note": "Feed matching Indic Parler-TTS .wav to lipsync_indic_parler.py for frame-exact cues."
+}

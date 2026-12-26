@@ -1,0 +1,175 @@
+{
+  "project": "CHHAYA — The Forgotten Truth (Full-Film Trailer)",
+  "notes": "Placeholder starter lines from chhaya_storyline_revised.md & Sora's trailer_edit_spine.md. Swap/expand 'text_hi' once @Ava locks the final Hindi trailer script.",
+  "models": {
+    "primary_tts": "ai4bharat/indic-parler-tts",
+    "fallback_ab_tts": "kenpath/svara-tts-v1",
+    "sfx_generator": "declare-lab/TangoFlux"
+  },
+  "cast_voice_map": {
+    "mother": {
+      "indic_parler_speaker": "Divya",
+      "svara_speaker": "Hindi (Female)",
+      "note": "Recommended official Indic Parler-TTS Hindi female voice; mature, fragile delivery."
+    },
+    "arin": {
+      "indic_parler_speaker": "Rohit",
+      "svara_speaker": "Hindi (Male)",
+      "note": "Recommended official Indic Parler-TTS Hindi male voice; grounded, skeptical, guilty."
+    },
+    "devan": {
+      "indic_parler_speaker": "Aman",
+      "svara_speaker": "Hindi (Male)",
+      "note": "Distinct male voice for Devan's letters/recordings — urgent, haunted, warm in flashback."
+    },
+    "maya": {
+      "indic_parler_speaker": "Rani",
+      "svara_speaker": "Hindi (Female)",
+      "note": "Distinct female voice — sharp, direct, compassionate."
+    },
+    "ferryman": {
+      "indic_parler_speaker": "Aman",
+      "svara_speaker": "Hindi (Male)",
+      "note": "Use slower pace, lower pitch, raspy mysterious cadence. Pitch-shift -2 semitones in ffmpeg if distinct separation from Devan is needed."
+    },
+    "krishna": {
+      "indic_parler_speaker": "Rohit",
+      "svara_speaker": "Hindi (Male)",
+      "note": "Slowest pace, deep serene resonance, subtle temple hall reverb added in @Sora's mix."
+    }
+  },
+  "dialogue_lines": [
+    {
+      "id": "vo_01_mother_hook",
+      "timecode": "0:00-0:05",
+      "character": "mother",
+      "emotion": "fear_and_worry",
+      "text_hi": "आठ दिन हो गए, अरिन। देवन घर नहीं लौटा।",
+      "indic_parler_description": "Divya speaks Hindi in a trembling, worried, and fearful voice, her breath slightly unsteady with deep maternal anxiety. She delivers the lines slowly with a short pause before the end, at a slightly low pitch. The recording is of very high quality with close-up studio acoustics and no background noise.",
+      "svara_tag": "<fear>",
+      "seed": 101,
+      "takes": 2
+    },
+    {
+      "id": "vo_02_arin_shock",
+      "timecode": "0:05-0:09",
+      "character": "arin",
+      "emotion": "disbelief_and_regret",
+      "text_hi": "आठ दिन? उसने मुझे बताया तक नहीं कि वह कहाँ जा रहा है।",
+      "indic_parler_description": "Rohit speaks Hindi in a quiet, stunned, and regretful voice, sounding shocked and guilty as realization hits him. Moderate-to-slow pace, controlled low volume, expressive and natural. The recording is of very high quality with close-up studio acoustics and no background noise.",
+      "svara_tag": "<sad>",
+      "seed": 202,
+      "takes": 2
+    },
+    {
+      "id": "vo_03_maya_confront",
+      "timecode": "0:18-0:24",
+      "character": "maya",
+      "emotion": "quiet_accusation",
+      "text_hi": "उसने तुमसे साथ चलने को कहा था ना, अरिन? और तुम हमेशा काम में व्यस्त थे।",
+      "indic_parler_description": "Rani speaks Hindi with a sharp yet hurt and restrained tone, expressing quiet disappointment and direct emotional weight. Clear articulation, moderate pace, low pitch. The recording is of very high quality with close-up studio acoustics and no background noise.",
+      "svara_tag": "<sad>",
+      "seed": 303,
+      "takes": 2
+    },
+    {
+      "id": "vo_04_ferryman_warning",
+      "timecode": "0:25-0:33",
+      "character": "ferryman",
+      "emotion": "eerie_calm",
+      "text_hi": "उसने मुझे तीन दिन इंतज़ार करने को कहा था। अगर वह न लौटे... तो तुम्हें यह चिट्ठी दे दूँ।",
+      "indic_parler_description": "Aman speaks Hindi in a very slow, deep, weathered, and eerie calm voice full of ancient mystery and quiet foreboding. Low pitch, deliberate pauses, slightly hushed delivery. The recording is of very high quality with close-up studio acoustics and no background noise.",
+      "svara_tag": "<whispering>",
+      "seed": 404,
+      "takes": 2
+    },
+    {
+      "id": "vo_05_devan_letter",
+      "timecode": "0:33-0:44",
+      "character": "devan",
+      "emotion": "urgent_haunted",
+      "text_hi": "अरिन... मैंने कुछ ऐसा देखा है जो होना नहीं चाहिए। हर कहानी पर भरोसा मत करना। शायद किसी ने उन्हें बदल दिया है।",
+      "indic_parler_description": "Aman speaks Hindi in an urgent, tense, and breathless whispered voice, carrying fear and conviction as if recording a secret warning late at night. Slightly fast emotional cadence with heavy pauses for dread. The recording is of very high quality with close-up studio acoustics and no background noise.",
+      "svara_tag": "<fear>",
+      "seed": 505,
+      "takes": 2
+    },
+    {
+      "id": "vo_06_whisper_air",
+      "timecode": "2:25-2:40",
+      "character": "devan",
+      "emotion": "ghostly_whisper",
+      "text_hi": "तुमने वादा किया था, अरिन...",
+      "indic_parler_description": "Aman speaks Hindi in a soft, haunting, sad whisper, intimate and fragile as if echoing from a distant memory. Very slow pace, low volume, emotional longing. The recording is of very high quality with close-up studio acoustics and no background noise.",
+      "svara_tag": "<whispering>",
+      "seed": 606,
+      "takes": 2
+    },
+    {
+      "id": "vo_07_tagline",
+      "timecode": "2:42-2:50",
+      "character": "arin",
+      "emotion": "grim_revelation",
+      "text_hi": "सत्य छिपाया नहीं गया था... उसे मिटाया गया था।",
+      "indic_parler_description": "Rohit speaks Hindi in a deep, serious, dramatic, and intense voice with heavy emotional gravitas. Slow cinematic pace with a dramatic pause in the middle, low pitch, very expressive. The recording is of very high quality with close-up studio acoustics and no background noise.",
+      "svara_tag": "<clear>",
+      "seed": 707,
+      "takes": 2
+    },
+    {
+      "id": "vo_08_krishna_choice",
+      "timecode": "3:18-3:32",
+      "character": "krishna",
+      "emotion": "divine_calm",
+      "text_hi": "तुम अपने मित्रों के साथ लौट सकते हो... या सत्य को संसार के सामने ला सकते हो। पर याद रखना, हर सत्य की एक कीमत होती है।",
+      "indic_parler_description": "Rohit speaks Hindi in a profoundly calm, serene, compassionate, and authoritative divine voice. Very slow, steady, unhurried pace with warm low resonance and quiet emotional depth. The recording is of very high quality with close-up studio acoustics and no background noise.",
+      "svara_tag": "<warmly>",
+      "seed": 808,
+      "takes": 3
+    }
+  ],
+  "sfx_cues": [
+    {
+      "id": "sfx_01_rain_window_room",
+      "timecode": "0:00-0:15",
+      "duration_s": 16,
+      "prompt": "Heavy monsoon rain pattering softly against a closed apartment glass window at night, faint ceiling fan hum, slow quiet clock ticking in the background, cinematic moody atmosphere, no music, no speech."
+    },
+    {
+      "id": "sfx_02_ferryman_bell_mist",
+      "timecode": "0:25-0:40",
+      "duration_s": 12,
+      "prompt": "A single deep resonant ancient bronze temple bell ringing once across a quiet misty river at dusk, followed by soft wooden boat creaking and gentle water lapping against the shore, eerie cinematic silence."
+    },
+    {
+      "id": "sfx_03_earth_gate_grind",
+      "timecode": "0:45-1:05",
+      "duration_s": 12,
+      "prompt": "Massive ancient carved sandstone mountain temple gate slowly grinding open with deep rock rumble, crumbling pebbles, echoing cavernous stone reverb, cinematic horror adventure sound design."
+    },
+    {
+      "id": "sfx_04_water_drowned_city",
+      "timecode": "1:15-1:35",
+      "duration_s": 14,
+      "prompt": "Deep submerged underwater cavern ambience with muffled pressure drone, subtle eerie water ripples, distant hollow metallic resonance echoing beneath a lake, tense mythological mystery mood."
+    },
+    {
+      "id": "sfx_05_fire_agnikund_roar",
+      "timecode": "1:45-2:10",
+      "duration_s": 14,
+      "prompt": "Volcanic cavern roaring sacred flames, crackling molten rock, deep heavy metallic tension swell and dramatic low cinematic drum thuds building urgency, dark epic sound design."
+    },
+    {
+      "id": "sfx_06_air_vayushikhar_wind",
+      "timecode": "2:20-2:45",
+      "duration_s": 15,
+      "prompt": "High altitude howling mountain wind rushing across stone suspension bridges above clouds, subtle airy ethereal chime resonance, sweeping cinematic transition ending in calm wind."
+    },
+    {
+      "id": "sfx_07_akashlok_void_shimmer",
+      "timecode": "2:50-3:30",
+      "duration_s": 18,
+      "prompt": "Vast quiet celestial void ambience with ultra-subtle warm golden harmonic shimmer, faint sacred resonant stillness, minimal ethereal atmosphere leaving space for dialogue and solo flute."
+    }
+  ]
+}

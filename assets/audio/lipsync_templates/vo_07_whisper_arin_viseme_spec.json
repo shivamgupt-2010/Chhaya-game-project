@@ -1,0 +1,15 @@
+{
+  "id": "vo_07_whisper_arin",
+  "character": "devan",
+  "emotion": "ghostly_whisper",
+  "t_in": 37.8,
+  "text_hi": "अरिन...",
+  "text_en": "Arin...",
+  "viseme_sequence_hint": [
+    "AA",
+    "RR",
+    "I",
+    "NN"
+  ],
+  "note": "Feed matching Indic Parler-TTS .wav to lipsync_indic_parler.py for frame-exact cues."
+}

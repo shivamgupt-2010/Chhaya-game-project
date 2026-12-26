@@ -1,0 +1,221 @@
+{
+  "project": "CHHAYA — The Forgotten Truth (V4 Pure 3D CGI Theatrical Teaser)",
+  "style": "Style B — Epic Mythological 3D Feature (UE5 / Mahavatar Narsimha cinematic CGI, Blender 4.2 EEVEE_NEXT + AgX)",
+  "runtime_s": 86.0,
+  "fps": 24,
+  "resolution": "1920x1080",
+  "zero_google_flow": true,
+  "models": {
+    "primary_tts": "ai4bharat/indic-parler-tts",
+    "sfx_generator": "declare-lab/TangoFlux",
+    "renderer": "Blender 4.2.3 LTS headless (BLENDER_EEVEE_NEXT, AgX Punchy)"
+  },
+  "cast_voice_map": {
+    "mother": { "speaker": "Divya", "note": "Trembling, breathless maternal dread (phone EQ in final mix)" },
+    "arin": { "speaker": "Rohit", "note": "Grounded, skeptic-turned-guilty hero; deadpan timing on Rs.800" },
+    "devan": { "speaker": "Aman", "note": "Warm nostalgia in flashback, haunted urgency in letter/whisper" },
+    "maya": { "speaker": "Rani", "note": "Sharp, restrained hurt & fierce urgency" },
+    "ferryman": { "speaker": "Aman", "note": "Slow weathered ancient rasp; -2.2 semitones + river slapback in mix" },
+    "krishna": { "speaker": "Rohit", "note": "Deepest, slowest divine calm; warm temple hall reverb in mix" }
+  },
+  "dialogue_lines": [
+    {
+      "id": "vo_01_mother",
+      "t_in": 0.8,
+      "character": "mother",
+      "speaker_label": "Mother",
+      "emotion": "fear_trembling",
+      "text_hi": "अरिन... आठ दिन हो गए। देवन घर नहीं लौटा।",
+      "text_en": "Arin... it's been eight days. Devan hasn't come home.",
+      "indic_parler_description": "Divya speaks Hindi in a trembling, fragile, terrified voice, her breath slightly unsteady with deep maternal panic and worry. Slow pace with a heavy anxious pause after the first word, low intimate volume. Very high quality close-up studio acoustics, no background noise.",
+      "seed": 101,
+      "takes": 3
+    },
+    {
+      "id": "vo_02_arin_shock",
+      "t_in": 5.4,
+      "character": "arin",
+      "speaker_label": "Arin",
+      "emotion": "disbelief_guilt",
+      "text_hi": "आठ दिन? उसने मुझे बताया तक नहीं।",
+      "text_en": "Eight days? He didn't even tell me.",
+      "indic_parler_description": "Rohit speaks Hindi in a quiet, stunned, disbelief-filled voice with sudden guilt and regret. Slightly hushed, slow natural pacing, expressive emotional weight. Very high quality close-up studio acoustics, no background noise.",
+      "seed": 202,
+      "takes": 3
+    },
+    {
+      "id": "vo_03_maya_confront",
+      "t_in": 10.6,
+      "character": "maya",
+      "speaker_label": "Maya",
+      "emotion": "sharp_hurt",
+      "text_hi": "उसने तुम्हें बुलाया था, अरिन। तुम हमेशा व्यस्त थे।",
+      "text_en": "He asked you to come, Arin. You were always busy.",
+      "indic_parler_description": "Rani speaks Hindi with a sharp yet deeply hurt and restrained tone, expressing quiet accusation and disappointment. Crisp articulation, moderate-slow pace, low pitch. Very high quality close-up studio acoustics, no background noise.",
+      "seed": 303,
+      "takes": 3
+    },
+    {
+      "id": "vo_04_ferryman",
+      "t_in": 16.4,
+      "character": "ferryman",
+      "speaker_label": "Ferryman",
+      "emotion": "eerie_calm",
+      "text_hi": "तीन दिन इंतज़ार को कहा था। पाँच सौ दिए थे ये चिट्ठी देने को।",
+      "text_en": "Told me to wait three days. Paid five hundred for this letter.",
+      "indic_parler_description": "Aman speaks Hindi in a very slow, deep, weathered, eerie calm voice full of ancient mystery and quiet foreboding. Low pitch, deliberate pauses, slightly raspy hushed delivery. Very high quality close-up studio acoustics, no background noise.",
+      "seed": 404,
+      "takes": 3
+    },
+    {
+      "id": "vo_05_arin_800",
+      "t_in": 22.8,
+      "character": "arin",
+      "speaker_label": "Arin",
+      "emotion": "dry_deadpan",
+      "text_hi": "उस पर मेरे आठ सौ बाकी हैं।",
+      "text_en": "He still owes me eight hundred.",
+      "indic_parler_description": "Rohit speaks Hindi in a completely dry, deadpan, tired, understated comedic tone, matter-of-fact without laughing. Short crisp delivery, natural human cadence. Very high quality close-up studio acoustics, no background noise.",
+      "seed": 505,
+      "takes": 3
+    },
+    {
+      "id": "vo_06_devan_letter",
+      "t_in": 27.6,
+      "character": "devan",
+      "speaker_label": "Devan",
+      "emotion": "urgent_haunted",
+      "text_hi": "अरिन... हर कहानी पर भरोसा मत करना। किसी ने उन्हें बदल दिया है।",
+      "text_en": "Arin... don't trust every story. Someone changed them.",
+      "indic_parler_description": "Aman speaks Hindi in an urgent, tense, breathless whispered voice carrying fear and conviction, like recording a secret warning at night. Emotional pauses for dread. Very high quality close-up studio acoustics, no background noise.",
+      "seed": 606,
+      "takes": 3
+    },
+    {
+      "id": "vo_07_whisper_arin",
+      "t_in": 37.8,
+      "character": "devan",
+      "speaker_label": "???",
+      "emotion": "ghostly_whisper",
+      "text_hi": "अरिन...",
+      "text_en": "Arin...",
+      "indic_parler_description": "Aman whispers Hindi in an eerie, hollow, fragile voice calling from darkness, slow and haunting. Very high quality close-up studio acoustics, no background noise.",
+      "seed": 707,
+      "takes": 2
+    },
+    {
+      "id": "vo_08_maya_water",
+      "t_in": 43.2,
+      "character": "maya",
+      "speaker_label": "Maya",
+      "emotion": "terrified_urgent",
+      "text_hi": "उस पर भरोसा मत करना!",
+      "text_en": "Don't trust it!",
+      "indic_parler_description": "Rani speaks Hindi with sharp panicked urgency and fear, shouting a warning breathlessly, tense emotional edge. Very high quality studio acoustics, no background noise.",
+      "seed": 808,
+      "takes": 3
+    },
+    {
+      "id": "vo_09_arin_fire",
+      "t_in": 48.0,
+      "character": "arin",
+      "speaker_label": "Arin",
+      "emotion": "fierce_resolve",
+      "text_hi": "जो सच जलाया गया... वह राख में भी ज़िंदा है।",
+      "text_en": "The truth they burned... still lives in the ashes.",
+      "indic_parler_description": "Rohit speaks Hindi in a deep, fierce, intensely resolved dramatic voice with heavy cinematic gravitas and a charged pause in the middle. Very high quality studio acoustics, no background noise.",
+      "seed": 909,
+      "takes": 3
+    },
+    {
+      "id": "vo_10_devan_air",
+      "t_in": 53.6,
+      "character": "devan",
+      "speaker_label": "Devan",
+      "emotion": "haunting_promise",
+      "text_hi": "तुमने वादा किया था, अरिन...",
+      "text_en": "You promised, Arin...",
+      "indic_parler_description": "Aman speaks Hindi in a soft, heartbroken, distant echoing whisper full of longing and sadness, very slow pace. Very high quality studio acoustics, no background noise.",
+      "seed": 1010,
+      "takes": 3
+    },
+    {
+      "id": "vo_11_tagline",
+      "t_in": 64.2,
+      "character": "arin",
+      "speaker_label": "Arin",
+      "emotion": "grim_revelation",
+      "text_hi": "सत्य छिपाया नहीं गया था... मिटाया गया था।",
+      "text_en": "Truth was never hidden... it was erased.",
+      "indic_parler_description": "Rohit speaks Hindi in a low, spine-chilling, profound cinematic voice with a deliberate dramatic pause before the final phrase. Very high quality close-up studio acoustics, no background noise.",
+      "seed": 1111,
+      "takes": 3
+    },
+    {
+      "id": "vo_12_krishna_choice",
+      "t_in": 70.0,
+      "character": "krishna",
+      "speaker_label": "Krishna",
+      "emotion": "divine_serene",
+      "text_hi": "हर सत्य की एक कीमत होती है। तुम क्या चुनोगे, अरिन?",
+      "text_en": "Every truth has a price. What will you choose, Arin?",
+      "indic_parler_description": "Rohit speaks Hindi in a profoundly calm, serene, warm, compassionate yet authoritative divine voice. Very slow, unhurried, resonant, leaving quiet awe after the final question. Very high quality close-up studio acoustics, no background noise.",
+      "seed": 1212,
+      "takes": 4
+    }
+  ],
+  "sfx_cues": [
+    {
+      "id": "sfx_01_monsoon_rain_window",
+      "duration_s": 14,
+      "prompt": "Heavy monsoon rain streaking and pattering on an apartment window glass at night, soft distant thunder, quiet ticking wall clock, dark thriller cinema ambience, no music, no speech."
+    },
+    {
+      "id": "sfx_02_ferryman_river_bell",
+      "duration_s": 12,
+      "prompt": "Dark misty river lapping against a wooden rowboat at twilight, creaking timber planks, then a single huge deep resonant ancient bronze temple bell tolling across water with haunting decay, no music, no speech."
+    },
+    {
+      "id": "sfx_03_dharagarh_gate_grind",
+      "duration_s": 12,
+      "prompt": "Massive ancient carved sandstone temple gate grinding slowly open with heavy deep stone rumble, falling pebbles, cavernous echoing reverb, dark epic mythological horror movie sound design."
+    },
+    {
+      "id": "sfx_04_statue_scare_hit",
+      "duration_s": 6,
+      "prompt": "Sudden violent horror movie jumpscare impact, screeching bowed metal sting, cracking stone slam, booming sub bass drop and dusty echo tail."
+    },
+    {
+      "id": "sfx_05_jalmandal_underwater",
+      "duration_s": 10,
+      "prompt": "Deep submerged underwater stone temple ambience, muffled ocean wall pressure drone, hollow rippling water currents, eerie distant bronze resonance."
+    },
+    {
+      "id": "sfx_06_agnikund_volcanic_fire",
+      "duration_s": 10,
+      "prompt": "Colossal roaring volcanic temple flames, crackling lava embers, explosive deep bass burst, heavy rhythmic war drum impacts building intense action urgency."
+    },
+    {
+      "id": "sfx_07_vayushikhar_himalayan_wind",
+      "duration_s": 10,
+      "prompt": "Fierce howling high-altitude Himalayan wind sweeping across a stone bridge above clouds, flapping heavy cloth prayer banners, airy distant resonant chime."
+    },
+    {
+      "id": "sfx_08_akashlok_cosmic_shimmer",
+      "duration_s": 16,
+      "prompt": "Vast sacred silent cosmic void with ultra-subtle shimmering golden metallic resonance and spinning divine chakra hum fading into pure quiet stillness, leaving clean space for dialogue."
+    }
+  ],
+  "blender_scenes": [
+    { "id": "s01_village_rain_hook", "dur_s": 5.5, "frames": 132, "role": "Rain-soaked Indian village night establishing + orbiting lantern dolly" },
+    { "id": "s02_astra_pendant_macro", "dur_s": 5.5, "frames": 132, "role": "Hero 3D 5-socket bronze/obsidian Astra Pendant rotating, 5 sockets lighting up sequentially" },
+    { "id": "s03_ferryman_river_lantern", "dur_s": 8.0, "frames": 192, "role": "Misty twilight river boat, swinging brass lantern, huge suspended bronze bell swinging & striking" },
+    { "id": "s04_dharagarh_gate_dolly", "dur_s": 7.0, "frames": 168, "role": "Carved sandstone canyon temple gate with trishul.glb & the_gada.glb, volumetric god rays, dust motes" },
+    { "id": "s05_statue_scare_reveal", "dur_s": 4.5, "frames": 108, "role": "Trembling flashlight spotlight sweeping dark hall -> dharagarh_statue_base.glb head-turn snap!" },
+    { "id": "s06_jalmandal_submerged", "dur_s": 6.5, "frames": 156, "role": "Underwater temple archways, parted teal glowing water curtains, swimming orange/green/fish.glb schools" },
+    { "id": "s07_agnikund_guardian", "dur_s": 6.5, "frames": 156, "role": "Molten lava floor, rising ash/embers, agnikund_guardian_base.glb with glowing magma cracks & epic camera orbit" },
+    { "id": "s08_vayushikhar_bridge", "dur_s": 6.0, "frames": 144, "role": "Stone arch bridge above volumetric clouds, whipping red banners, animated birds.glb flock" },
+    { "id": "s09_sudarshan_chakra_hero", "dur_s": 6.5, "frames": 156, "role": "Hero forged-gold 3D Sudarshan Chakra spinning at speed above lotus plinth with volumetric golden god rays & sparks" },
+    { "id": "s10_krishna_akashlok_void", "dur_s": 9.0, "frames": 216, "role": "Hero krishna_3.glb with midnight-blue SSS shader, golden solar halo ring, gentle breathing bob, swirling gold dust, slow push-in" }
+  ]
+}

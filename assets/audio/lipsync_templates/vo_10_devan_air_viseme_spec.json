@@ -1,0 +1,27 @@
+{
+  "id": "vo_10_devan_air",
+  "character": "devan",
+  "emotion": "haunting_promise",
+  "t_in": 53.6,
+  "text_hi": "तुमने वादा किया था, अरिन...",
+  "text_en": "You promised, Arin...",
+  "viseme_sequence_hint": [
+    "TH",
+    "U",
+    "MBP",
+    "NN",
+    "E",
+    "FV",
+    "AA",
+    "TH",
+    "AA",
+    "I",
+    "AA",
+    "TH",
+    "AA",
+    "RR",
+    "I",
+    "NN"
+  ],
+  "note": "Feed matching Indic Parler-TTS .wav to lipsync_indic_parler.py for frame-exact cues."
+}

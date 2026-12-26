@@ -1,0 +1,146 @@
+{
+  "agnikund_basalt_magma": {
+    "resolution": "1024x1024",
+    "tileable": true,
+    "color_space": {
+      "albedo": "sRGB",
+      "emissive": "sRGB",
+      "normal": "Non-Color (OpenGL +Y)",
+      "height": "Non-Color",
+      "roughness": "Non-Color",
+      "ao": "Non-Color",
+      "metallic": "Non-Color",
+      "orm": "Non-Color (R=AO, G=Roughness, B=Metallic)"
+    },
+    "maps": {
+      "albedo": "agnikund_basalt_magma/agnikund_basalt_magma_albedo.png",
+      "normal": "agnikund_basalt_magma/agnikund_basalt_magma_normal.png",
+      "height": "agnikund_basalt_magma/agnikund_basalt_magma_height.png",
+      "roughness": "agnikund_basalt_magma/agnikund_basalt_magma_roughness.png",
+      "ao": "agnikund_basalt_magma/agnikund_basalt_magma_ao.png",
+      "metallic": "agnikund_basalt_magma/agnikund_basalt_magma_metallic.png",
+      "orm": "agnikund_basalt_magma/agnikund_basalt_magma_orm.png",
+      "emissive": "agnikund_basalt_magma/agnikund_basalt_magma_emissive.png"
+    }
+  },
+  "dharagarh_sandstone_moss": {
+    "resolution": "1024x1024",
+    "tileable": true,
+    "color_space": {
+      "albedo": "sRGB",
+      "emissive": "sRGB",
+      "normal": "Non-Color (OpenGL +Y)",
+      "height": "Non-Color",
+      "roughness": "Non-Color",
+      "ao": "Non-Color",
+      "metallic": "Non-Color",
+      "orm": "Non-Color (R=AO, G=Roughness, B=Metallic)"
+    },
+    "maps": {
+      "albedo": "dharagarh_sandstone_moss/dharagarh_sandstone_moss_albedo.png",
+      "normal": "dharagarh_sandstone_moss/dharagarh_sandstone_moss_normal.png",
+      "height": "dharagarh_sandstone_moss/dharagarh_sandstone_moss_height.png",
+      "roughness": "dharagarh_sandstone_moss/dharagarh_sandstone_moss_roughness.png",
+      "ao": "dharagarh_sandstone_moss/dharagarh_sandstone_moss_ao.png",
+      "metallic": "dharagarh_sandstone_moss/dharagarh_sandstone_moss_metallic.png",
+      "orm": "dharagarh_sandstone_moss/dharagarh_sandstone_moss_orm.png",
+      "emissive": "dharagarh_sandstone_moss/dharagarh_sandstone_moss_emissive.png"
+    }
+  },
+  "jalmandal_wet_slate_cyan": {
+    "resolution": "1024x1024",
+    "tileable": true,
+    "color_space": {
+      "albedo": "sRGB",
+      "emissive": "sRGB",
+      "normal": "Non-Color (OpenGL +Y)",
+      "height": "Non-Color",
+      "roughness": "Non-Color",
+      "ao": "Non-Color",
+      "metallic": "Non-Color",
+      "orm": "Non-Color (R=AO, G=Roughness, B=Metallic)"
+    },
+    "maps": {
+      "albedo": "jalmandal_wet_slate_cyan/jalmandal_wet_slate_cyan_albedo.png",
+      "normal": "jalmandal_wet_slate_cyan/jalmandal_wet_slate_cyan_normal.png",
+      "height": "jalmandal_wet_slate_cyan/jalmandal_wet_slate_cyan_height.png",
+      "roughness": "jalmandal_wet_slate_cyan/jalmandal_wet_slate_cyan_roughness.png",
+      "ao": "jalmandal_wet_slate_cyan/jalmandal_wet_slate_cyan_ao.png",
+      "metallic": "jalmandal_wet_slate_cyan/jalmandal_wet_slate_cyan_metallic.png",
+      "orm": "jalmandal_wet_slate_cyan/jalmandal_wet_slate_cyan_orm.png",
+      "emissive": "jalmandal_wet_slate_cyan/jalmandal_wet_slate_cyan_emissive.png"
+    }
+  },
+  "vayushikhar_moonstone_silver": {
+    "resolution": "1024x1024",
+    "tileable": true,
+    "color_space": {
+      "albedo": "sRGB",
+      "emissive": "sRGB",
+      "normal": "Non-Color (OpenGL +Y)",
+      "height": "Non-Color",
+      "roughness": "Non-Color",
+      "ao": "Non-Color",
+      "metallic": "Non-Color",
+      "orm": "Non-Color (R=AO, G=Roughness, B=Metallic)"
+    },
+    "maps": {
+      "albedo": "vayushikhar_moonstone_silver/vayushikhar_moonstone_silver_albedo.png",
+      "normal": "vayushikhar_moonstone_silver/vayushikhar_moonstone_silver_normal.png",
+      "height": "vayushikhar_moonstone_silver/vayushikhar_moonstone_silver_height.png",
+      "roughness": "vayushikhar_moonstone_silver/vayushikhar_moonstone_silver_roughness.png",
+      "ao": "vayushikhar_moonstone_silver/vayushikhar_moonstone_silver_ao.png",
+      "metallic": "vayushikhar_moonstone_silver/vayushikhar_moonstone_silver_metallic.png",
+      "orm": "vayushikhar_moonstone_silver/vayushikhar_moonstone_silver_orm.png",
+      "emissive": "vayushikhar_moonstone_silver/vayushikhar_moonstone_silver_emissive.png"
+    }
+  },
+  "akashlok_obsidian_gold": {
+    "resolution": "1024x1024",
+    "tileable": true,
+    "color_space": {
+      "albedo": "sRGB",
+      "emissive": "sRGB",
+      "normal": "Non-Color (OpenGL +Y)",
+      "height": "Non-Color",
+      "roughness": "Non-Color",
+      "ao": "Non-Color",
+      "metallic": "Non-Color",
+      "orm": "Non-Color (R=AO, G=Roughness, B=Metallic)"
+    },
+    "maps": {
+      "albedo": "akashlok_obsidian_gold/akashlok_obsidian_gold_albedo.png",
+      "normal": "akashlok_obsidian_gold/akashlok_obsidian_gold_normal.png",
+      "height": "akashlok_obsidian_gold/akashlok_obsidian_gold_height.png",
+      "roughness": "akashlok_obsidian_gold/akashlok_obsidian_gold_roughness.png",
+      "ao": "akashlok_obsidian_gold/akashlok_obsidian_gold_ao.png",
+      "metallic": "akashlok_obsidian_gold/akashlok_obsidian_gold_metallic.png",
+      "orm": "akashlok_obsidian_gold/akashlok_obsidian_gold_orm.png",
+      "emissive": "akashlok_obsidian_gold/akashlok_obsidian_gold_emissive.png"
+    }
+  },
+  "temple_aged_bronze": {
+    "resolution": "1024x1024",
+    "tileable": true,
+    "color_space": {
+      "albedo": "sRGB",
+      "emissive": "sRGB",
+      "normal": "Non-Color (OpenGL +Y)",
+      "height": "Non-Color",
+      "roughness": "Non-Color",
+      "ao": "Non-Color",
+      "metallic": "Non-Color",
+      "orm": "Non-Color (R=AO, G=Roughness, B=Metallic)"
+    },
+    "maps": {
+      "albedo": "temple_aged_bronze/temple_aged_bronze_albedo.png",
+      "normal": "temple_aged_bronze/temple_aged_bronze_normal.png",
+      "height": "temple_aged_bronze/temple_aged_bronze_height.png",
+      "roughness": "temple_aged_bronze/temple_aged_bronze_roughness.png",
+      "ao": "temple_aged_bronze/temple_aged_bronze_ao.png",
+      "metallic": "temple_aged_bronze/temple_aged_bronze_metallic.png",
+      "orm": "temple_aged_bronze/temple_aged_bronze_orm.png",
+      "emissive": "temple_aged_bronze/temple_aged_bronze_emissive.png"
+    }
+  }
+}
