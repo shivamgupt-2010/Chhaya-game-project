@@ -217,9 +217,21 @@ func _build_environment() -> void:
 	env.fog_height = 185.0
 	env.fog_height_density = 0.0085
 	env.fog_aerial_perspective = 0.55
+	# Subtle cinematic Color Grading (AgX + cool mountain contrast + lush greens)
+	env.adjustment_enabled = true
+	env.adjustment_brightness = 1.02
+	env.adjustment_contrast = 1.08
+	env.adjustment_saturation = 1.12
+
+	var cam_attr := CameraAttributesPractical.new()
+	cam_attr.dof_blur_far_enabled = true
+	cam_attr.dof_blur_far_distance = 320.0
+	cam_attr.dof_blur_far_transition = 280.0
+	cam_attr.dof_blur_amount = 0.045
 
 	var we := WorldEnvironment.new()
 	we.environment = env
+	we.camera_attributes = cam_attr
 	add_child(we)
 
 	sun = DirectionalLight3D.new()
@@ -280,7 +292,12 @@ func _build_architectures() -> void:
 		var it: Dictionary = it_v as Dictionary
 		var mdl := String(it["model"])
 		if not cache.has(mdl):
-			cache[mdl] = _load_glb_scene(ARCH_DIR + mdl + ".glb")
+			# Auto hot-swap Tier B sculpted 2K PBR when available from Kaggle T4.
+			var tier_b_path := "res://assets/v2/arch_tierb/" + mdl + ".glb"
+			var load_path := ARCH_DIR + mdl + ".glb"
+			if FileAccess.file_exists(tier_b_path):
+				load_path = tier_b_path
+			cache[mdl] = _load_glb_scene(load_path)
 		var src := cache[mdl] as Node3D
 		if src == null:
 			continue

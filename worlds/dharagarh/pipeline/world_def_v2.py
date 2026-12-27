@@ -33,11 +33,26 @@ ETERNAL_FALLS_BOT = (240.0, -430.0, 245.0)
 YAJNA_FALL_TOP = (-155.0, 275.0, 168.0)
 YAJNA_FALL_BOT = (-145.0, 330.0, 146.0)
 
+# Single-source list of 11 Dharagarh Village building pads (cx, cz, model, yaw)
+VILLAGE_PADS = [
+    (115.0, 245.0, "village_house_cottage", 0.10),
+    (148.0, 242.0, "village_workshop",     -0.05),
+    (185.0, 248.0, "village_elders_hall",   0.00),
+    (218.0, 255.0, "village_house_cottage",-0.20),
+    (106.0, 278.0, "village_house_cottage", 0.25),
+    (142.0, 276.0, "village_workshop",      0.00),
+    (176.0, 286.0, "village_house_cottage",-0.10),
+    (212.0, 290.0, "village_house_cottage", 0.15),
+    (120.0, 315.0, "village_house_cottage", 0.05),
+    (160.0, 322.0, "village_workshop",     -0.15),
+    (198.0, 325.0, "village_house_cottage", 0.00),
+]
+
 LANDMARKS = {
     "01": {"name": "Dharagarh Fortress",   "cx": 0.0,    "cz": -40.0,  "w": 240.0, "d": 180.0, "elev": 278.0, "r_blend": 135.0, "kind": "fortress"},
     "02": {"name": "The Eternal Falls",    "cx": 240.0,  "cz": -430.0, "w": 75.0,  "d": 120.0, "elev": 245.0, "r_blend": 0.0,   "kind": "waterfall"},
     "03": {"name": "Shivkund Lake",        "cx": -290.0, "cz": -370.0, "w": 170.0, "d": 135.0, "elev": 340.0, "r_blend": 0.0,   "kind": "lake"},
-    "04": {"name": "Maheshwar Temple",     "cx": 85.0,   "cz": -360.0, "w": 55.0,  "d": 45.0,  "elev": 370.0, "r_blend": 58.0,  "kind": "temple"},
+    "04": {"name": "Maheshwar Temple",     "cx": 85.0,   "cz": -360.0, "w": 76.0,  "d": 64.0,  "elev": 370.0, "r_blend": 76.0,  "kind": "temple"},
     "05": {"name": "Stone Bridge",         "cx": 205.0,  "cz": -20.0,  "w": 95.0,  "d": 14.0,  "elev": 248.0, "r_blend": 0.0,   "kind": "bridge"},
     "06": {"name": "Guardian's Sanctuary", "cx": 380.0,  "cz": 35.0,   "w": 110.0, "d": 95.0,  "elev": 255.0, "r_blend": 82.0,  "kind": "sanctuary"},
     "07": {"name": "Ancient Observatory",  "cx": -410.0, "cz": -85.0,  "w": 70.0,  "d": 70.0,  "elev": 325.0, "r_blend": 70.0,  "kind": "observatory"},
@@ -244,30 +259,54 @@ def build_heightfield(res=512):
     fort_m = 1.0 - _smoothstep(0.65, 1.25, fort_d)
     H = H * (1.0 - fort_m * 0.90) + 278.0 * (fort_m * 0.90)
 
-    # Blend flat plateaus cleanly before river carving so gorge walls stay razor-sharp
+    # Blend flat plateaus cleanly before river carving so gorge walls stay crisp
     for lid, info in LANDMARKS.items():
         if info["r_blend"] <= 0:
             continue
-        dx = (X - info["cx"]) / (info["w"] * 0.60)
-        dz = (Z - info["cz"]) / (info["d"] * 0.60)
-        w = 1.0 - _smoothstep(0.68, 1.42, np.sqrt(dx * dx + dz * dz))
-        H = H * (1.0 - w * 0.92) + info["elev"] * (w * 0.92)
+        dx = (X - info["cx"]) / (info["w"] * 0.62)
+        dz = (Z - info["cz"]) / (info["d"] * 0.62)
+        w = 1.0 - _smoothstep(0.72, 1.48, np.sqrt(dx * dx + dz * dz))
+        H = H * (1.0 - w * 0.94) + info["elev"] * (w * 0.94)
+
+    # Extra-wide flat crest directly beneath Maheshwar Temple plinth (prevents overhanging corners)
+    mt_d = np.maximum(np.abs(X - 85.0) / 30.0, np.abs(Z + 360.0) / 26.0)
+    mt_m = 1.0 - _smoothstep(0.85, 1.55, mt_d)
+    H = H * (1.0 - mt_m) + 370.0 * mt_m
+
+    # Carve flat terrace pads beneath ALL 11 village buildings (eliminates doorway clipping!)
+    for vx, vz, vmdl, _ in VILLAGE_PADS:
+        pw = 13.5 if "elders" in vmdl else (11.5 if "workshop" in vmdl else 9.5)
+        pd = 10.5 if "elders" in vmdl else (9.0 if "workshop" in vmdl else 7.5)
+        # Local pad elevation sampled near village gentle slope baseline (~158-174 m)
+        vi = int(np.clip((vx + HALF) / SIZE * (res - 1), 0, res - 1))
+        vj = int(np.clip((vz + HALF) / SIZE * (res - 1), 0, res - 1))
+        pad_y = float(H[vj, vi])
+        vd = np.maximum(np.abs(X - vx) / pw, np.abs(Z - vz) / pd)
+        vm = 1.0 - _smoothstep(0.85, 1.75, vd)
+        H = H * (1.0 - vm) + pad_y * vm
 
     # Carve Main Gorge River & West Tributary valleys LAST so riverbeds stay strictly accurate
     d_main, e_main, w_main = sample_river_field(X, Z, MAIN_RIVER)
     d_trib, e_trib, w_trib = sample_river_field(X, Z, WEST_TRIBUTARY)
 
-    gorge_t = 1.0 - _smoothstep(w_main * 0.65, w_main * 3.4, d_main)
-    channel_main = 1.0 - _smoothstep(w_main * 0.35, w_main * 1.12, d_main)
+    # Natural terraced canyon shoulders + stratified rock crag relief (fixes flat smooth cliff wall!)
+    gorge_t = 1.0 - _smoothstep(w_main * 0.72, w_main * 4.8, d_main)
+    channel_main = 1.0 - _smoothstep(w_main * 0.35, w_main * 1.15, d_main)
     bed_main = e_main - 2.6 * channel_main
-    # Carve core river channel 100% cleanly so bed is ALWAYS strictly below water surface!
-    H = H * (1.0 - gorge_t * 0.96) + (bed_main + 4.5 * (1.0 - channel_main)) * (gorge_t * 0.96)
+    crag_n = fbm(X * 0.022 + 5.7, Z * 0.022 - 3.1, octaves=4) * 14.0
+    ledge = np.sin(H * 0.24 + crag_n * 0.12) * 3.8 * (1.0 - channel_main) * np.clip(gorge_t * (1.0 - gorge_t) * 4.0, 0.0, 1.0)
+    shoulder_noise = crag_n * (1.0 - channel_main) * np.clip((d_main - w_main * 1.2) / (w_main * 1.8), 0.0, 1.0) * gorge_t
+    H = H * (1.0 - gorge_t * 0.94) + (bed_main + 5.5 * (1.0 - channel_main)) * (gorge_t * 0.94) + ledge + shoulder_noise
+    # Subtle horizontal cliff strata stepping on Khanda Crag east wall
+    east_wall = (1.0 - _smoothstep(0.35, 1.45, e_d)) * np.clip((X - 240.0) / 140.0, 0.0, 1.0) * (1.0 - channel_main)
+    H += (np.sin(H * 0.20 + n_detail * 1.8) * 3.2 + n_detail * 8.5) * east_wall
     H = np.where(d_main < w_main * 0.85, np.minimum(H, e_main - 2.6), H)
 
-    trib_t = 1.0 - _smoothstep(w_trib * 0.55, w_trib * 3.0, d_trib)
-    channel_trib = 1.0 - _smoothstep(w_trib * 0.30, w_trib * 1.10, d_trib)
+    trib_t = 1.0 - _smoothstep(w_trib * 0.55, w_trib * 3.6, d_trib)
+    channel_trib = 1.0 - _smoothstep(w_trib * 0.30, w_trib * 1.12, d_trib)
     bed_trib = e_trib - 1.8 * channel_trib
-    H = H * (1.0 - trib_t * 0.92) + (bed_trib + 3.0 * (1.0 - channel_trib)) * (trib_t * 0.92)
+    t_crag = fbm(X * 0.026 - 1.2, Z * 0.026 + 4.9, octaves=3) * 6.5 * (1.0 - channel_trib) * trib_t
+    H = H * (1.0 - trib_t * 0.90) + (bed_trib + 3.2 * (1.0 - channel_trib)) * (trib_t * 0.90) + t_crag
     H = np.where(d_trib < w_trib * 0.80, np.minimum(H, e_trib - 1.8), H)
 
     # Carve #03 Shivkund Lake basin (exact water level = 340.0 m)

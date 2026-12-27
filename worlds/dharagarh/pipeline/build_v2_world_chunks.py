@@ -62,19 +62,25 @@ def build_grid_mesh(H, M_grid, x0, z0, x1, z1, segs, name):
     nl = np.sqrt(nx * nx + ny * ny + nz * nz)
     nrm = np.stack([nx / nl, ny / nl, nz / nl], axis=-1).reshape(-1, 3)
 
-    # Vertex biome splat / temperate albedo tint encoded in COLOR_0 (R=moss/valley, G=forest/humus, B=conifer/slate)
+    # Vertex biome splat / temperate albedo tint encoded in COLOR_0 with sedimentary cliff strata!
     slope = np.sqrt(hx * hx + hz * hz)
-    cliff = np.clip((slope - 0.45) / 0.72, 0.0, 1.0)
+    cliff = np.clip((slope - 0.38) / 0.62, 0.0, 1.0)
     high = np.clip((Y - 285.0) / 145.0, 0.0, 1.0)
     valley = np.clip(1.0 - (Y - 110.0) / 190.0, 0.0, 1.0)
-    c_moss = np.array([0.22, 0.36, 0.16])
-    c_humus = np.array([0.24, 0.30, 0.17])
-    c_conifer = np.array([0.24, 0.30, 0.23])
-    c_rock = np.array([0.36, 0.35, 0.33])
-    col = c_humus[None, None, :] * (1 - valley[..., None] * 0.6) + c_moss[None, None, :] * (valley[..., None] * 0.6)
-    col = col * (1 - high[..., None] * 0.65) + c_conifer[None, None, :] * (high[..., None] * 0.65)
-    col = col * (1 - M[..., None] * 0.28) + np.array([0.16, 0.32, 0.14])[None, None, :] * (M[..., None] * 0.28)
-    col = col * (1 - cliff[..., None] * 0.85) + c_rock[None, None, :] * (cliff[..., None] * 0.85)
+    strata = 0.5 + 0.5 * np.sin(Y * 0.32 + np.sin(X * 0.04) * 1.4 + np.cos(Z * 0.035) * 1.2)
+    c_moss = np.array([0.20, 0.35, 0.14])
+    c_humus = np.array([0.22, 0.29, 0.15])
+    c_conifer = np.array([0.21, 0.28, 0.20])
+    c_rock_dk = np.array([0.25, 0.26, 0.25])
+    c_rock_lt = np.array([0.42, 0.39, 0.34])
+    c_rock = c_rock_dk[None, None, :] * (1.0 - strata[..., None]) + c_rock_lt[None, None, :] * strata[..., None]
+    col = c_humus[None, None, :] * (1 - valley[..., None] * 0.62) + c_moss[None, None, :] * (valley[..., None] * 0.62)
+    col = col * (1 - high[..., None] * 0.60) + c_conifer[None, None, :] * (high[..., None] * 0.60)
+    col = col * (1 - M[..., None] * 0.30) + np.array([0.14, 0.30, 0.12])[None, None, :] * (M[..., None] * 0.30)
+    col = col * (1 - cliff[..., None] * 0.88) + c_rock * (cliff[..., None] * 0.88)
+    # Dark damp rock along river gorge splash zones
+    wet_gorge = np.clip((205.0 - Y) / 22.0, 0.0, 1.0) * cliff
+    col = col * (1.0 - wet_gorge[..., None] * 0.35)
 
     # Local chunk origin? Keep WORLD coords for exact zero-error seam placement in Godot!
     pos = np.stack([X, Y, Z], axis=-1).reshape(-1, 3)
@@ -95,15 +101,30 @@ def build_grid_mesh(H, M_grid, x0, z0, x1, z1, segs, name):
 
 
 def inside_clearing(x, z, water_mask, H):
-    # Exclude rivers, lake, and main architectural interiors/courtyards
-    if bilinear_sample(water_mask.astype(np.float32), np.array([x]), np.array([z]))[0] > 0.2:
+    # Exclude rivers, lake, bridge corridor, stairway, village pads, and main architectural interiors
+    if bilinear_sample(water_mask.astype(np.float32), np.array([x]), np.array([z]))[0] > 0.15:
         return True
+    # Stone bridge gorge corridor
+    if 145.0 <= x <= 270.0 and abs(z + 20.0) < 24.0:
+        return True
+    # All 11 individual village pads
+    for vx, vz, _, _ in W.VILLAGE_PADS:
+        if abs(x - vx) < 16.0 and abs(z - vz) < 13.0:
+            return True
     for lid in ("01", "04", "05", "06", "07", "08", "09", "10", "11", "12"):
         info = W.LANDMARKS[lid]
-        pad = 12.0 if lid != "01" else 14.0
+        pad = 16.0 if lid != "01" else 18.0
         if abs(x - info["cx"]) < info["w"] * 0.5 + pad and abs(z - info["cz"]) < info["d"] * 0.5 + pad:
             return True
     return False
+
+
+def slope_at(H, x, z):
+    hx = (float(bilinear_sample(H, np.array([x + 2.0]), np.array([z]))[0])
+          - float(bilinear_sample(H, np.array([x - 2.0]), np.array([z]))[0])) / 4.0
+    hz = (float(bilinear_sample(H, np.array([x]), np.array([z + 2.0]))[0])
+          - float(bilinear_sample(H, np.array([x]), np.array([z - 2.0]))[0])) / 4.0
+    return math.hypot(hx, hz)
 
 
 def build_river_ribbon(pts, name, path):
@@ -231,30 +252,76 @@ def add_icosphere(m, cx, cy, cz, rx, ry, rz, mat=0, col=None):
     m.add(np.array(pos), np.array(nrm), np.array(uv), col, np.array(idx, dtype=np.int64), mat=mat)
 
 
+def add_branch_seg(m, p0, p1, r0, r1, segs=6, mat=0):
+    d = p1 - p0
+    L = float(np.linalg.norm(d))
+    if L < 1e-4:
+        return
+    up = d / L
+    ref = np.array([1.0, 0.0, 0.0]) if abs(up[0]) < 0.8 else np.array([0.0, 0.0, 1.0])
+    u = np.cross(up, ref); u /= np.linalg.norm(u)
+    v = np.cross(up, u)
+    pos, nrm, uv, idx = [], [], [], []
+    for k in range(segs):
+        a = 2 * math.pi * k / segs
+        n = math.cos(a) * u + math.sin(a) * v
+        pos.append(p0 + n * r0)
+        pos.append(p1 + n * r1)
+        nrm.extend([n, n])
+        uv.extend([[k / segs, 0.0], [k / segs, 1.0]])
+    for k in range(segs):
+        a = k * 2
+        b = ((k + 1) % segs) * 2
+        idx.append([a, b, a + 1])
+        idx.append([b, b + 1, a + 1])
+    m.add(np.array(pos), np.array(nrm), np.array(uv), None, np.array(idx, dtype=np.int64), mat=mat)
+
+
 def build_flora_assets():
-    # 1. Temperate Broadleaf Tree (lush oak/banyan canopy silhouette)
+    # 1. FRACTAL BRANCHING Temperate Broadleaf Tree (recursive boughs + layered leaf canopy clusters!)
     bt = G.Mesh("broadleaf_tree")
-    add_cone(bt, 0, 0, 0, 0.52, 0.24, 5.2, 8, mat=0)
-    for ox, oy, oz, rx, ry, rz in [
-        (0.0, 7.6, 0.0, 3.8, 2.8, 3.6),
-        (-2.2, 6.2, 1.4, 2.6, 2.0, 2.5),
-        (2.3, 6.4, -1.2, 2.7, 2.1, 2.4),
-        (0.6, 8.8, 1.6, 2.2, 1.7, 2.1),
-    ]:
-        add_icosphere(bt, ox, oy, oz, rx, ry, rz, mat=1)
+    rng = np.random.default_rng(108)
+    def grow_branch(p0, direction, length, radius, depth):
+        p1 = p0 + direction * length
+        add_branch_seg(bt, p0, p1, radius, radius * 0.66, segs=7 if depth >= 2 else 5, mat=0)
+        if depth <= 0:
+            # Irregular organic foliage cluster at terminal twigs
+            rx = float(rng.uniform(1.6, 2.5))
+            ry = float(rng.uniform(1.2, 1.8))
+            add_icosphere(bt, float(p1[0]), float(p1[1]) + 0.35, float(p1[2]), rx, ry, rx * 0.92, mat=1)
+            return
+        n_kids = 3 if depth == 2 else 2
+        for k in range(n_kids):
+            az = (2.0 * math.pi * k / n_kids) + float(rng.uniform(-0.45, 0.45)) + depth * 0.9
+            spread = float(rng.uniform(0.42, 0.72))
+            nd = direction + np.array([math.cos(az) * spread, float(rng.uniform(0.18, 0.48)), math.sin(az) * spread])
+            nd /= np.linalg.norm(nd)
+            grow_branch(p1, nd, length * float(rng.uniform(0.68, 0.80)), radius * 0.64, depth - 1)
+    # Root flares + main trunk + recursive 3-level fractal boughs
+    add_cone(bt, 0, -0.25, 0, 0.72, 0.44, 1.5, 7, mat=0)
+    grow_branch(np.array([0.0, 0.0, 0.0]), np.array([0.03, 1.0, -0.02]) / 1.001, 3.8, 0.46, 2)
     G.save_glb(os.path.join(FLO_DIR, "broadleaf_tree.glb"), bt, [
-        {"name": "bark_moss", "baseColor": [0.24, 0.19, 0.14, 1.0], "roughness": 0.92},
-        {"name": "leaf_broadleaf", "baseColor": [0.16, 0.30, 0.13, 1.0], "roughness": 0.80},
+        {"name": "bark_moss", "baseColor": [0.22, 0.17, 0.12, 1.0], "roughness": 0.93},
+        {"name": "leaf_broadleaf", "baseColor": [0.15, 0.31, 0.11, 1.0], "roughness": 0.76},
     ])
 
-    # 2. Himalayan Conifer / Deodar Pine
+    # 2. Multi-tier Himalayan Deodar Conifer w/ fractal side branches & swept boughs
     cp = G.Mesh("conifer_pine")
-    add_cone(cp, 0, 0, 0, 0.38, 0.16, 11.5, 7, mat=0)
-    for tier, (y0, r0, h) in enumerate([(2.8, 3.6, 4.2), (5.5, 2.9, 3.9), (8.0, 2.1, 3.5), (10.3, 1.3, 3.2)]):
-        add_cone(cp, 0, y0, 0, r0, 0.02, h, 9, mat=1)
+    add_cone(cp, 0, -0.25, 0, 0.46, 0.10, 12.6, 7, mat=0)
+    for tier, (y0, r0, h) in enumerate([
+        (2.4, 3.8, 3.4), (4.4, 3.3, 3.2), (6.3, 2.7, 3.0), (8.1, 2.1, 2.8), (9.8, 1.45, 2.5), (11.2, 0.85, 2.2)
+    ]):
+        add_cone(cp, 0, y0, 0, r0, 0.08, h, 9, mat=1)
+        # Small lateral branch ribs peeking beneath needle tiers
+        if tier < 4:
+            for k in range(4):
+                az = (2.0 * math.pi * k / 4) + tier * 0.7
+                p0 = np.array([0.0, y0 + 0.3, 0.0])
+                p1 = np.array([math.cos(az) * r0 * 0.82, y0 - 0.15, math.sin(az) * r0 * 0.82])
+                add_branch_seg(cp, p0, p1, 0.13, 0.04, segs=4, mat=0)
     G.save_glb(os.path.join(FLO_DIR, "conifer_pine.glb"), cp, [
-        {"name": "bark_pine", "baseColor": [0.20, 0.15, 0.11, 1.0], "roughness": 0.93},
-        {"name": "needle_deodar", "baseColor": [0.10, 0.21, 0.12, 1.0], "roughness": 0.86},
+        {"name": "bark_pine", "baseColor": [0.19, 0.14, 0.10, 1.0], "roughness": 0.94},
+        {"name": "needle_deodar", "baseColor": [0.09, 0.21, 0.11, 1.0], "roughness": 0.84},
     ])
 
     # 3. Woodland Fern Clump
@@ -403,39 +470,39 @@ def main():
                 mo = float(bilinear_sample(M, np.array([tx]), np.array([tz]))[0])
                 if ty > 395.0:
                     continue
-                # Steepness check
-                sl = math.hypot(
-                    float(bilinear_sample(H, np.array([tx + 2]), np.array([tz]))[0] - bilinear_sample(H, np.array([tx - 2]), np.array([tz]))[0]) / 4.0,
-                    float(bilinear_sample(H, np.array([tx]), np.array([tz + 2]))[0] - bilinear_sample(H, np.array([tx]), np.array([tz - 2]))[0]) / 4.0,
-                )
-                if sl > 0.72:
+                # Steepness check (no floating cliff trees!)
+                if slope_at(H, tx, tz) > 0.56:
                     continue
                 item = [round(tx, 2), round(ty - 0.15, 2), round(tz, 2), round(float(rng.uniform(0.75, 1.35)), 2), round(float(rng.uniform(0, 6.28)), 2)]
                 if ty > 300.0 or (ty > 250.0 and rng.random() < 0.55):
                     scatter["conifer_pine"].append(item)
                 elif mo > 0.35:
                     scatter["broadleaf_tree"].append(item)
-            # Ferns & Grass
-            for _ in range(130):
+            # Ferns & Grass (strict slope filter prevents cliff floaters!)
+            for _ in range(150):
                 fx = float(rng.uniform(x0 + 2, x1 - 2))
                 fz = float(rng.uniform(z0 + 2, z1 - 2))
                 if inside_clearing(fx, fz, wm, H):
                     continue
+                if slope_at(H, fx, fz) > 0.44:
+                    continue
                 fy = float(bilinear_sample(H, np.array([fx]), np.array([fz]))[0])
                 mo = float(bilinear_sample(M, np.array([fx]), np.array([fz]))[0])
-                item = [round(fx, 2), round(fy - 0.04, 2), round(fz, 2), round(float(rng.uniform(0.8, 1.55)), 2), round(float(rng.uniform(0, 6.28)), 2)]
+                item = [round(fx, 2), round(fy - 0.06, 2), round(fz, 2), round(float(rng.uniform(0.8, 1.55)), 2), round(float(rng.uniform(0, 6.28)), 2)]
                 if mo > 0.52 and rng.random() < 0.5:
                     scatter["temperate_fern"].append(item)
                 else:
                     scatter["meadow_grass"].append(item)
-            # Mossy boulders
-            for _ in range(18):
+            # Mossy boulders (strict slope filter prevents hanging boulders on canyon walls!)
+            for _ in range(22):
                 bx = float(rng.uniform(x0 + 4, x1 - 4))
                 bz = float(rng.uniform(z0 + 4, z1 - 4))
                 if inside_clearing(bx, bz, wm, H):
                     continue
+                if slope_at(H, bx, bz) > 0.52:
+                    continue
                 by = float(bilinear_sample(H, np.array([bx]), np.array([bz]))[0])
-                scatter["mossy_boulder"].append([round(bx, 2), round(by - 0.25, 2), round(bz, 2), round(float(rng.uniform(0.7, 2.2)), 2), round(float(rng.uniform(0, 6.28)), 2)])
+                scatter["mossy_boulder"].append([round(bx, 2), round(by - 0.38, 2), round(bz, 2), round(float(rng.uniform(0.7, 2.1)), 2), round(float(rng.uniform(0, 6.28)), 2)])
 
             lids = [lid for lid, r in report["landmarks"].items() if r["chunk"] == cid]
             manifest = {
