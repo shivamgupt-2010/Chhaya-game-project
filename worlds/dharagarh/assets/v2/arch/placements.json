@@ -1,0 +1,254 @@
+[
+  {
+    "model": "fortress_gate_south",
+    "pos": [
+      0.0,
+      277.8,
+      48.0
+    ],
+    "ry": 0.0
+  },
+  {
+    "model": "fortress_walls_towers",
+    "pos": [
+      0.0,
+      277.8,
+      -40.0
+    ],
+    "ry": 0.0
+  },
+  {
+    "model": "fortress_barracks_w",
+    "pos": [
+      -84.0,
+      277.8,
+      -18.0
+    ],
+    "ry": 0.0
+  },
+  {
+    "model": "fortress_armory_e",
+    "pos": [
+      82.0,
+      277.8,
+      -14.0
+    ],
+    "ry": 0.0
+  },
+  {
+    "model": "fortress_baori",
+    "pos": [
+      -48.0,
+      277.8,
+      4.0
+    ],
+    "ry": 0.0
+  },
+  {
+    "model": "fortress_archive_keep",
+    "pos": [
+      0.0,
+      277.8,
+      -74.0
+    ],
+    "ry": 0.0
+  },
+  {
+    "model": "fortress_inner_sanctum",
+    "pos": [
+      0.0,
+      277.8,
+      -104.0
+    ],
+    "ry": 0.0
+  },
+  {
+    "model": "maheshwar_temple",
+    "pos": [
+      85.0,
+      368.4,
+      -360.0
+    ],
+    "ry": 0.0
+  },
+  {
+    "model": "maheshwar_stairway",
+    "pos": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "ry": 0.0
+  },
+  {
+    "model": "stone_bridge",
+    "pos": [
+      205.0,
+      0.0,
+      -20.0
+    ],
+    "ry": 0.0
+  },
+  {
+    "model": "village_bridge",
+    "pos": [
+      295.0,
+      142.0,
+      285.0
+    ],
+    "ry": 0.0
+  },
+  {
+    "model": "guardians_sanctuary",
+    "pos": [
+      380.0,
+      256.5,
+      35.0
+    ],
+    "ry": 0.0
+  },
+  {
+    "model": "ancient_observatory",
+    "pos": [
+      -410.0,
+      324.1,
+      -85.0
+    ],
+    "ry": 0.0
+  },
+  {
+    "model": "hidden_cave",
+    "pos": [
+      -335.0,
+      213.0,
+      175.0
+    ],
+    "ry": 0.3
+  },
+  {
+    "model": "stone_circle",
+    "pos": [
+      -70.0,
+      187.3,
+      205.0
+    ],
+    "ry": 0.0
+  },
+  {
+    "model": "yajna_kund",
+    "pos": [
+      -225.0,
+      155.5,
+      355.0
+    ],
+    "ry": 0.0
+  },
+  {
+    "model": "bhairav_temple",
+    "pos": [
+      425.0,
+      132.4,
+      415.0
+    ],
+    "ry": 0.0
+  },
+  {
+    "model": "village_house_cottage",
+    "pos": [
+      115.0,
+      159.16,
+      245.0
+    ],
+    "ry": 0.1
+  },
+  {
+    "model": "village_workshop",
+    "pos": [
+      148.0,
+      162.88,
+      242.0
+    ],
+    "ry": -0.05
+  },
+  {
+    "model": "village_elders_hall",
+    "pos": [
+      185.0,
+      171.34,
+      248.0
+    ],
+    "ry": 0.0
+  },
+  {
+    "model": "village_house_cottage",
+    "pos": [
+      218.0,
+      174.61,
+      255.0
+    ],
+    "ry": -0.2
+  },
+  {
+    "model": "village_house_cottage",
+    "pos": [
+      106.0,
+      158.81,
+      278.0
+    ],
+    "ry": 0.25
+  },
+  {
+    "model": "village_workshop",
+    "pos": [
+      142.0,
+      160.59,
+      276.0
+    ],
+    "ry": 0.0
+  },
+  {
+    "model": "village_house_cottage",
+    "pos": [
+      176.0,
+      168.39,
+      286.0
+    ],
+    "ry": -0.1
+  },
+  {
+    "model": "village_house_cottage",
+    "pos": [
+      212.0,
+      174.0,
+      290.0
+    ],
+    "ry": 0.15
+  },
+  {
+    "model": "village_house_cottage",
+    "pos": [
+      120.0,
+      158.09,
+      315.0
+    ],
+    "ry": 0.05
+  },
+  {
+    "model": "village_workshop",
+    "pos": [
+      160.0,
+      163.58,
+      322.0
+    ],
+    "ry": -0.15
+  },
+  {
+    "model": "village_house_cottage",
+    "pos": [
+      198.0,
+      172.1,
+      325.0
+    ],
+    "ry": 0.0
+  }
+]

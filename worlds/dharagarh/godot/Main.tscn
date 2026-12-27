@@ -1,6 +1,6 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=2 format=3 uid="uid://dh_v2_main"]
 
-[ext_resource type="Script" path="res://godot/scripts/world.gd" id="1_world"]
+[ext_resource type="Script" path="res://godot/scripts/world_v2.gd" id="1_wv2"]
 
-[node name="Dharagarh" type="Node3D"]
-script = ExtResource("1_world")
+[node name="DharagarhV2" type="Node3D"]
+script = ExtResource("1_wv2")

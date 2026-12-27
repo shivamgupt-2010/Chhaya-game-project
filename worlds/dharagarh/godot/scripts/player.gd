@@ -104,15 +104,26 @@ func _process(delta: float) -> void:
 	var nx := global_position.x + vel.x * delta
 	var nz := global_position.z + vel.y * delta
 	var solved: Vector2 = world.resolve_collisions(nx, nz, global_position.y - eye_height, 0.38)
-	solved.x = clampf(solved.x, -196.0, 196.0)
-	solved.y = clampf(solved.y, -196.0, 176.0)
+	solved.x = clampf(solved.x, -592.0, 592.0)
+	solved.y = clampf(solved.y, -592.0, 592.0)
 	global_position.x = solved.x
 	global_position.z = solved.y
 	var bob := 0.0
 	if move.length() > 0.05:
 		bob_time += delta * (11.0 if running else 8.2)
 		bob = sin(bob_time) * (0.045 if running else 0.03)
-	global_position.y = world.ground_at(solved.x, solved.y) + eye_height + bob
+	var floor_y: float = world.ground_at(solved.x, solved.y)
+	# Bridge / raised-terrace / enterable-floor raycast check so player walks on bridges & keep floors!
+	var space := get_world_3d().direct_space_state
+	if space != null:
+		var q := PhysicsRayQueryParameters3D.create(
+			Vector3(solved.x, global_position.y + 1.2, solved.y),
+			Vector3(solved.x, floor_y - 2.0, solved.y)
+		)
+		var hit := space.intersect_ray(q)
+		if not hit.is_empty():
+			floor_y = maxf(floor_y, float((hit["position"] as Vector3).y))
+	global_position.y = floor_y + eye_height + bob
 	rotation = Vector3(0.0, yaw, 0.0)
 	if cam != null:
 		cam.rotation = Vector3(pitch, 0.0, 0.0)

@@ -1,0 +1,532 @@
+extends Node3D
+## CHHAYA — Dharagarh V2 (1.2 x 1.2 km Cool Temperate Mountain Earth Kingdom)
+## Desktop Godot 4.5 Forward+ runtime with:
+##   - 6x6 async lazy-loading chunks (chunk_manager.gd) targeting locked 60 FPS
+##   - SDFGI, SSAO, SSIL, SSR, Volumetric Fog, AgX, 4096 4-split PSSM shadows
+##   - 28 enterable exterior + interior architectures w/ trimesh collisions
+##   - Strictly downhill rivers, Shivkund Lake, Eternal Falls & Yajna Falls
+##   - Dynamic rain shell + global u_rain_wetness shader response (R toggle)
+##   - Cool temperate spatial 3D soundscape (forest, river, waterfall, rain, cave, fire)
+##   - Auto-spawned rigged 2K PBR CHHAYA cast + live chunk/elevation HUD + fly-through (C)
+
+const WORLD_JSON := "res://assets/v2/world_v2.json"
+const HEIGHT_BIN := "res://assets/v2/height_v2_512.bin"
+const ARCH_DIR := "res://assets/v2/arch/"
+const WATER_DIR := "res://assets/v2/water/"
+const AUDIO_DIR := "res://assets/v2/audio/"
+const SHADER_DIR := "res://godot/shaders/"
+
+const ChunkManager := preload("res://godot/scripts/chunk_manager.gd")
+const PlayerScript := preload("res://godot/scripts/player.gd")
+
+const BEATS := [
+	{
+		"name": "1 — MISTY MORNING",
+		"el": 24.0,
+		"az": 115.0,
+		"sun": Color("#e8e4d8"),
+		"sun_e": 2.2,
+		"sky_top": Color("#546c88"),
+		"sky_hor": Color("#b4c2cc"),
+		"fog": Color("#8b9ba6"),
+		"vfog": 0.0052,
+		"rain": 0.0,
+	},
+	{
+		"name": "2 — SUNBREAK AFTERNOON",
+		"el": 34.0,
+		"az": 225.0,
+		"sun": Color("#ffebd0"),
+		"sun_e": 3.4,
+		"sky_top": Color("#3e6b9c"),
+		"sky_hor": Color("#c8d6df"),
+		"fog": Color("#8ea4b5"),
+		"vfog": 0.0028,
+		"rain": 0.0,
+	},
+	{
+		"name": "3 — COOL RAIN SHOWER",
+		"el": 28.0,
+		"az": 190.0,
+		"sun": Color("#c2ccd4"),
+		"sun_e": 1.25,
+		"sky_top": Color("#3a4854"),
+		"sky_hor": Color("#7c8a92"),
+		"fog": Color("#6e7e86"),
+		"vfog": 0.0078,
+		"rain": 1.0,
+	},
+	{
+		"name": "4 — GOLDEN VALLEY DUSK",
+		"el": 11.0,
+		"az": 272.0,
+		"sun": Color("#ffbe82"),
+		"sun_e": 2.5,
+		"sky_top": Color("#2d4368"),
+		"sky_hor": Color("#d89c72"),
+		"fog": Color("#7a7882"),
+		"vfog": 0.0046,
+		"rain": 0.0,
+	},
+	{
+		"name": "5 — DEEP TEMPLE SANCTUM",
+		"el": 18.0,
+		"az": 210.0,
+		"sun": Color("#c4c8d2"),
+		"sun_e": 0.75,
+		"sky_top": Color("#1d2634"),
+		"sky_hor": Color("#3a4856"),
+		"fog": Color("#2b3640"),
+		"vfog": 0.0085,
+		"rain": 0.0,
+	},
+	{
+		"name": "6 — SACRED NIGHT",
+		"el": 32.0,
+		"az": 45.0,
+		"sun": Color("#8fb0d8"),
+		"sun_e": 0.52,
+		"sky_top": Color("#0b1220"),
+		"sky_hor": Color("#1e2e44"),
+		"fog": Color("#162230"),
+		"vfog": 0.0055,
+		"rain": 0.0,
+	},
+]
+
+var world_data: Dictionary = {}
+var hgrid: PackedFloat32Array
+var hres := 512
+
+var env: Environment
+var sun: DirectionalLight3D
+var sky_mat: ShaderMaterial
+var terrain_mat: ShaderMaterial
+var water_mat: ShaderMaterial
+var waterfall_mat: ShaderMaterial
+var foliage_mat: ShaderMaterial
+var chunks: Node3D
+var player: Node3D
+var cam: Camera3D
+var rain_fx: CPUParticles3D
+var rain_audio: AudioStreamPlayer
+var forest_audio: AudioStreamPlayer
+var hud_label: Label
+var toast_label: Label
+
+var _clock := 0.0
+var _rain_target := 0.25
+var _rain_wet := 0.25
+var _beat_idx := 0
+var _fly := false
+var _fly_t := 0.0
+var _fly_cam: Camera3D
+var _toast_hold := 0.0
+var _cur_chunk := "D3"
+
+
+func _ready() -> void:
+	_load_manifest()
+	_build_materials()
+	_build_environment()
+	_build_backdrop()
+	_build_water()
+	_build_chunks()
+	_build_architectures()
+	_build_chhaya_cast()
+	_build_audio()
+	_build_player()
+	_build_rain_and_mist()
+	_build_hud()
+	_apply_beat(0)
+	_show_toast("DHARAGARH V2 — 1.2×1.2 km TEMPERATE KINGDOM")
+
+
+func _load_manifest() -> void:
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(WORLD_JSON))
+	if typeof(parsed) == TYPE_DICTIONARY:
+		world_data = parsed as Dictionary
+	hres = int(world_data.get("height_res", 512))
+	hgrid = FileAccess.get_file_as_bytes(HEIGHT_BIN).to_float32_array()
+
+
+func ground_at(x: float, z: float) -> float:
+	if hgrid.is_empty():
+		return 278.0
+	var u := clampf((x + 600.0) / 1200.0 * float(hres - 1), 0.0, float(hres) - 1.001)
+	var v := clampf((z + 600.0) / 1200.0 * float(hres - 1), 0.0, float(hres) - 1.001)
+	var i := int(floor(u))
+	var j := int(floor(v))
+	var fu := u - float(i)
+	var fv := v - float(j)
+	var a := hgrid[j * hres + i]
+	var b := hgrid[j * hres + i + 1]
+	var c := hgrid[(j + 1) * hres + i]
+	var d := hgrid[(j + 1) * hres + i + 1]
+	return (a * (1.0 - fu) + b * fu) * (1.0 - fv) + (c * (1.0 - fu) + d * fu) * fv
+
+
+func resolve_collisions(px: float, pz: float, _py: float, _r: float = 0.38) -> Vector2:
+	return Vector2(clampf(px, -592.0, 592.0), clampf(pz, -592.0, 592.0))
+
+
+func _build_materials() -> void:
+	terrain_mat = ShaderMaterial.new()
+	terrain_mat.shader = load(SHADER_DIR + "temperate_terrain.gdshader") as Shader
+	water_mat = ShaderMaterial.new()
+	water_mat.shader = load(SHADER_DIR + "temperate_water.gdshader") as Shader
+	waterfall_mat = ShaderMaterial.new()
+	waterfall_mat.shader = load(SHADER_DIR + "waterfall.gdshader") as Shader
+	foliage_mat = ShaderMaterial.new()
+	foliage_mat.shader = load(SHADER_DIR + "temperate_foliage.gdshader") as Shader
+
+
+func _build_environment() -> void:
+	sky_mat = ShaderMaterial.new()
+	sky_mat.shader = load(SHADER_DIR + "sky.gdshader") as Shader
+	var sky := Sky.new()
+	sky.sky_material = sky_mat
+	sky.radiance_size = Sky.RADIANCE_SIZE_256
+	sky.process_mode = Sky.PROCESS_MODE_REALTIME
+
+	env = Environment.new()
+	env.background_mode = Environment.BG_SKY
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_sky_contribution = 0.78
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	env.tonemap_mode = Environment.TONE_MAPPER_AGX
+	env.tonemap_white = 8.0
+	env.sdfgi_enabled = true
+	env.sdfgi_use_occlusion = true
+	env.sdfgi_read_sky_light = true
+	env.sdfgi_bounce_feedback = 0.65
+	env.sdfgi_cascades = 4
+	env.ssao_enabled = true
+	env.ssao_radius = 1.4
+	env.ssao_intensity = 1.75
+	env.ssil_enabled = true
+	env.ssr_enabled = true
+	env.volumetric_fog_enabled = true
+	env.volumetric_fog_anisotropy = 0.64
+	env.volumetric_fog_length = 260.0
+	env.glow_enabled = true
+	env.glow_intensity = 0.34
+	env.glow_hdr_threshold = 1.15
+	env.fog_enabled = true
+	env.fog_height = 185.0
+	env.fog_height_density = 0.0085
+	env.fog_aerial_perspective = 0.55
+
+	var we := WorldEnvironment.new()
+	we.environment = env
+	add_child(we)
+
+	sun = DirectionalLight3D.new()
+	sun.shadow_enabled = true
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	sun.directional_shadow_max_distance = 220.0
+	sun.shadow_bias = 0.03
+	sun.shadow_normal_bias = 1.1
+	add_child(sun)
+
+
+func _load_glb_scene(path: String) -> Node3D:
+	if not FileAccess.file_exists(path):
+		return null
+	var doc := GLTFDocument.new()
+	var st := GLTFState.new()
+	if doc.append_from_file(path, st) != OK:
+		return null
+	return doc.generate_scene(st) as Node3D
+
+
+func _build_backdrop() -> void:
+	var bg := _load_glb_scene("res://assets/v2/backdrop_peaks.glb")
+	if bg != null:
+		add_child(bg)
+
+
+func _build_water() -> void:
+	for fn in ["main_river", "west_tributary", "shivkund_lake", "eternal_falls", "yajna_falls"]:
+		var n := _load_glb_scene(WATER_DIR + fn + ".glb")
+		if n == null:
+			continue
+		var is_fall := fn.ends_with("falls")
+		for mi in n.find_children("*", "MeshInstance3D", true, false):
+			var m := mi as MeshInstance3D
+			m.material_override = waterfall_mat if is_fall else water_mat
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(n)
+
+
+func _build_chunks() -> void:
+	chunks = Node3D.new()
+	chunks.name = "ChunkStreamer"
+	chunks.set_script(ChunkManager)
+	add_child(chunks)
+	chunks.call("setup", terrain_mat, foliage_mat)
+
+
+func _build_architectures() -> void:
+	var pp := ARCH_DIR + "placements.json"
+	if not FileAccess.file_exists(pp):
+		return
+	var arr: Variant = JSON.parse_string(FileAccess.get_file_as_string(pp))
+	if typeof(arr) != TYPE_ARRAY:
+		return
+	var cache: Dictionary = {}
+	for it_v in arr as Array:
+		var it: Dictionary = it_v as Dictionary
+		var mdl := String(it["model"])
+		if not cache.has(mdl):
+			cache[mdl] = _load_glb_scene(ARCH_DIR + mdl + ".glb")
+		var src := cache[mdl] as Node3D
+		if src == null:
+			continue
+		var o := src.duplicate() as Node3D
+		var p: Array = it["pos"] as Array
+		o.position = Vector3(float(p[0]), float(p[1]), float(p[2]))
+		o.rotation.y = float(it.get("ry", 0.0))
+		add_child(o)
+		for mi in o.find_children("*", "MeshInstance3D", true, false):
+			var m := mi as MeshInstance3D
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			if m.mesh != null:
+				m.create_trimesh_collision()
+
+
+func _build_chhaya_cast() -> void:
+	var cast := [
+		[
+			"res://assets/characters/guardians/dharagarh_guardian.glb",
+			380.0,
+			35.0,
+			1.5,
+			"Idle_Breathe"
+		],
+		["res://assets/characters/npcs/gatekeeper_npc.glb", 6.0, 62.0, 1.0, "Idle_Breathe"],
+		["res://assets/characters/npcs/archivist_npc.glb", -8.0, -74.0, 1.0, "Talk_Gesture"],
+		["res://assets/characters/npcs/mother_npc.glb", 152.0, 268.0, 1.0, "Idle_Breathe"],
+		["res://assets/characters/heroes/arin.glb", -4.0, 86.0, 1.0, "Idle_Breathe"],
+		["res://assets/characters/heroes/maya.glb", 4.0, 88.0, 1.0, "Look_Around"],
+		["res://assets/characters/heroes/devan.glb", -24.0, -64.0, 1.0, "Inspect_Artifact"],
+	]
+	for item in cast:
+		var path := String(item[0])
+		var node := _load_glb_scene(path)
+		if node == null:
+			continue
+		var x := float(item[1])
+		var z := float(item[2])
+		node.position = Vector3(x, ground_at(x, z), z)
+		node.scale = Vector3.ONE * float(item[3])
+		add_child(node)
+		for ch in node.find_children("*", "AnimationPlayer", true, false):
+			var ap := ch as AnimationPlayer
+			var clip := String(item[4])
+			if ap.has_animation(clip):
+				ap.play(clip)
+				break
+
+
+func _build_audio() -> void:
+	forest_audio = _make_loop_player(AUDIO_DIR + "amb_temperate_forest.wav", -11.0)
+	if forest_audio != null:
+		add_child(forest_audio)
+	rain_audio = _make_loop_player(AUDIO_DIR + "amb_rain_gentle.wav", -40.0)
+	if rain_audio != null:
+		add_child(rain_audio)
+	for em_v in world_data.get("audio_emitters", []):
+		var em: Dictionary = em_v as Dictionary
+		var p: Array = em["pos"] as Array
+		var stream := load(AUDIO_DIR + String(em["file"])) as AudioStream
+		if stream == null:
+			continue
+		var a := AudioStreamPlayer3D.new()
+		a.stream = stream
+		a.position = Vector3(float(p[0]), float(p[1]), float(p[2]))
+		a.max_distance = float(em.get("dist", 140.0))
+		a.volume_db = linear_to_db(maxf(float(em.get("vol", 0.6)), 0.05))
+		a.autoplay = true
+		add_child(a)
+
+
+func _make_loop_player(path: String, db: float) -> AudioStreamPlayer:
+	var stream := load(path) as AudioStream
+	if stream == null:
+		return null
+	var p := AudioStreamPlayer.new()
+	p.stream = stream
+	p.volume_db = db
+	p.autoplay = true
+	return p
+
+
+func _build_player() -> void:
+	var sp: Array = world_data.get("spawn", [0.0, 280.0, 96.0]) as Array
+	player = Node3D.new()
+	player.name = "Player"
+	player.set_script(PlayerScript)
+	player.set("world", self)
+	cam = Camera3D.new()
+	cam.fov = 68.0
+	cam.near = 0.15
+	cam.far = 3200.0
+	cam.current = true
+	player.add_child(cam)
+	add_child(player)
+	player.call("setup", cam, Vector3(float(sp[0]), float(sp[1]), float(sp[2])), 0.0)
+
+
+func _build_rain_and_mist() -> void:
+	rain_fx = CPUParticles3D.new()
+	rain_fx.amount = 420
+	rain_fx.lifetime = 0.9
+	rain_fx.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	rain_fx.emission_box_extents = Vector3(26.0, 2.0, 26.0)
+	rain_fx.direction = Vector3(0.08, -1.0, 0.05)
+	rain_fx.gravity = Vector3(0.0, -24.0, 0.0)
+	rain_fx.initial_velocity_min = 16.0
+	rain_fx.initial_velocity_max = 22.0
+	rain_fx.emitting = false
+	var rq := BoxMesh.new()
+	rq.size = Vector3(0.025, 0.95, 0.025)
+	var rm := StandardMaterial3D.new()
+	rm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	rm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	rm.albedo_color = Color(0.78, 0.88, 0.96, 0.42)
+	rq.material = rm
+	rain_fx.mesh = rq
+	rain_fx.position = Vector3(0.0, 14.0, 0.0)
+	cam.add_child(rain_fx)
+
+
+func _build_hud() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 12
+	hud_label = Label.new()
+	hud_label.position = Vector2(20, 16)
+	hud_label.add_theme_font_size_override("font_size", 16)
+	hud_label.add_theme_color_override("font_color", Color(0.92, 0.95, 0.92))
+	hud_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.75))
+	layer.add_child(hud_label)
+	toast_label = Label.new()
+	toast_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	toast_label.offset_top = 48.0
+	toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	toast_label.add_theme_font_size_override("font_size", 26)
+	toast_label.add_theme_color_override("font_color", Color(0.96, 0.90, 0.74))
+	toast_label.modulate.a = 0.0
+	layer.add_child(toast_label)
+	add_child(layer)
+
+
+func _show_toast(msg: String) -> void:
+	if toast_label == null:
+		return
+	toast_label.text = msg
+	_toast_hold = 3.5
+
+
+func _apply_beat(idx: int) -> void:
+	_beat_idx = clampi(idx, 0, BEATS.size() - 1)
+	var b: Dictionary = BEATS[_beat_idx] as Dictionary
+	var el := deg_to_rad(float(b["el"]))
+	var az := deg_to_rad(float(b["az"]))
+	var to_sun := Vector3(sin(az) * cos(el), sin(el), -cos(az) * cos(el))
+	sun.light_color = b["sun"] as Color
+	sun.light_energy = float(b["sun_e"])
+	sun.look_at_from_position(to_sun * 400.0, Vector3.ZERO, Vector3.UP)
+	env.fog_light_color = b["fog"] as Color
+	env.volumetric_fog_density = float(b["vfog"])
+	sky_mat.set_shader_parameter("top", b["sky_top"])
+	sky_mat.set_shader_parameter("hor", b["sky_hor"])
+	sky_mat.set_shader_parameter("fog_c", b["fog"])
+	sky_mat.set_shader_parameter("sun_dir", to_sun)
+	_rain_target = float(b["rain"])
+	_show_toast(String(b["name"]))
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey:
+		var k := event as InputEventKey
+		if not k.pressed or k.echo:
+			return
+		if k.keycode >= KEY_1 and k.keycode <= KEY_6:
+			_apply_beat(k.keycode - KEY_1)
+		elif k.keycode == KEY_R:
+			_rain_target = 0.0 if _rain_target > 0.5 else 1.0
+			_show_toast("RAIN ON" if _rain_target > 0.5 else "RAIN OFF")
+		elif k.keycode == KEY_C:
+			_fly = not _fly
+			_fly_t = 0.0
+			if _fly_cam == null:
+				_fly_cam = Camera3D.new()
+				_fly_cam.fov = 62.0
+				_fly_cam.far = 3200.0
+				add_child(_fly_cam)
+			_fly_cam.current = _fly
+			cam.current = not _fly
+
+
+func _process(delta: float) -> void:
+	_clock += delta
+	_rain_wet = lerpf(_rain_wet, _rain_target, minf(1.0, delta * 0.45))
+	rain_fx.emitting = _rain_target > 0.2
+	if rain_audio != null:
+		rain_audio.volume_db = lerpf(-40.0, -9.0, _rain_wet)
+	terrain_mat.set_shader_parameter("u_rain_wetness", _rain_wet)
+	terrain_mat.set_shader_parameter("u_time", _clock)
+	water_mat.set_shader_parameter("u_time", _clock)
+	water_mat.set_shader_parameter("u_rain_wetness", _rain_wet)
+	waterfall_mat.set_shader_parameter("u_time", _clock)
+	foliage_mat.set_shader_parameter("u_time", _clock)
+	foliage_mat.set_shader_parameter("u_rain_wetness", _rain_wet)
+
+	if _fly and _fly_cam != null:
+		_fly_t += delta * 0.055
+		var pts := [
+			Vector3(0, 325, 130),
+			Vector3(85, 415, -260),
+			Vector3(240, 330, -340),
+			Vector3(165, 268, 40),
+			Vector3(380, 295, 115),
+			Vector3(165, 195, 360),
+			Vector3(-225, 200, 425),
+			Vector3(-410, 365, -20),
+			Vector3(-290, 385, -260),
+		]
+		var look := [
+			Vector3(0, 282, -40),
+			Vector3(85, 372, -360),
+			Vector3(240, 310, -455),
+			Vector3(205, 240, -20),
+			Vector3(380, 258, 35),
+			Vector3(165, 160, 285),
+			Vector3(-225, 158, 355),
+			Vector3(-410, 325, -85),
+			Vector3(-290, 340, -370),
+		]
+		var u := fmod(_fly_t, float(pts.size()))
+		var i0 := int(floor(u)) % pts.size()
+		var i1 := (i0 + 1) % pts.size()
+		var fr := u - floor(u)
+		_fly_cam.position = (pts[i0] as Vector3).lerp(pts[i1] as Vector3, fr)
+		_fly_cam.look_at((look[i0] as Vector3).lerp(look[i1] as Vector3, fr), Vector3.UP)
+
+	var active_pos := (
+		_fly_cam.global_position if (_fly and _fly_cam != null) else player.global_position
+	)
+	_cur_chunk = String(chunks.call("update_around", active_pos))
+	if hud_label != null:
+		hud_label.text = (
+			"DHARAGARH V2  |  Chunk %s  |  Elev %.0fm  |  %d FPS  |  [1-6] Weather  [R] Rain  [C] Tour"
+			% [_cur_chunk, ground_at(active_pos.x, active_pos.z), Engine.get_frames_per_second()]
+		)
+	if toast_label != null:
+		if _toast_hold > 0.0:
+			_toast_hold -= delta
+			toast_label.modulate.a = lerpf(toast_label.modulate.a, 1.0, minf(1.0, delta * 4.0))
+		else:
+			toast_label.modulate.a = lerpf(toast_label.modulate.a, 0.0, minf(1.0, delta * 2.0))
