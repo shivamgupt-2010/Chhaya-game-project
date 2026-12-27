@@ -83,7 +83,7 @@ def main():
         "huggingface_hub>=0.25.0,<1.0",
         "einops", "omegaconf", "trimesh", "pymeshlab", "xatlas", "pygltflib",
         "opencv-python-headless<4.12", "scikit-image", "pillow<12.0",
-        "rembg", "onnxruntime", "ninja", "pydantic>=2.0", "tqdm", "torchdiffeq",
+        "rembg", "onnxruntime", "ninja", "pybind11", "pydantic>=2.0", "tqdm", "torchdiffeq",
     ], check=True)
     subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--no-deps", "-e", HY_DIR])
 
@@ -140,40 +140,52 @@ def main():
         log(f"REF OK: {slug}")
     del pipe; gc.collect(); torch.cuda.empty_cache()
 
-    # Stage 2: Sculpt + Decimate (.obj -> .glb)
+    # Stage 2a: Pre-remove backgrounds on all 4 refs and free rembg/ONNX RAM before loading 6.5 GB DiT!
     from hy3dgen.rembg import BackgroundRemover
+    rgba_dir = f"{WORKDIR}/tier_b_rgba"
+    os.makedirs(rgba_dir, exist_ok=True)
+    need_rgba = [slug for slug, _, _ in ASSETS if not os.path.exists(f"{rgba_dir}/{slug}.png")]
+    if need_rgba:
+        rembg = BackgroundRemover()
+        for slug in need_rgba:
+            rp = f"{REF_DIR}/{slug}.png"
+            if os.path.exists(rp):
+                rembg(Image.open(rp).convert("RGBA")).save(f"{rgba_dir}/{slug}.png")
+                log(f"RGBA OK: {slug}")
+        del rembg; gc.collect(); torch.cuda.empty_cache()
+
+    # Stage 2b: Sculpt + Decimate (.obj -> .glb) w/ low-RAM settings safe for 12.7 GB Colab free tier!
     from hy3dgen.shapegen import Hunyuan3DDiTFlowMatchingPipeline, FloaterRemover, DegenerateFaceRemover
-    rembg = BackgroundRemover()
-    shape_pipe = Hunyuan3DDiTFlowMatchingPipeline.from_pretrained(
-        "tencent/Hunyuan3D-2", subfolder="hunyuan3d-dit-v2-0", variant="fp16", device="cuda:0"
-    )
-    for slug, tris, _ in ASSETS:
-        dec_p = f"{DEC_DIR}/{slug}_dec.glb"
-        if os.path.exists(dec_p):
-            continue
-        try:
-            img = rembg(Image.open(f"{REF_DIR}/{slug}.png").convert("RGBA"))
-            mesh = shape_pipe(
-                image=img, num_inference_steps=40, octree_resolution=320, num_chunks=16000,
-                generator=torch.manual_seed(42), output_type="trimesh"
-            )[0]
-            mesh = DegenerateFaceRemover()(FloaterRemover()(mesh))
-            raw_p = f"{WORKDIR}/{slug}_raw.glb"
-            mesh.export(raw_p)
-            tmp_obj = dec_p.replace(".glb", ".obj")
-            ms = pymeshlab.MeshSet()
-            ms.load_new_mesh(raw_p)
-            if ms.current_mesh().face_number() > tris:
-                ms.meshing_decimation_quadric_edge_collapse(targetfacenum=tris, preservenormal=True, preserveboundary=True)
-            ms.save_current_mesh(tmp_obj)
-            trimesh.load(tmp_obj, force="mesh").export(dec_p)
-            os.remove(raw_p); os.remove(tmp_obj)
-            log(f"SCULPT OK: {slug} ({os.path.getsize(dec_p)/1048576:.2f} MB)")
-            torch.cuda.empty_cache()
-        except Exception as e:
-            log(f"SCULPT FAIL {slug}: {e}\n{traceback.format_exc()[-400:]}")
-    del shape_pipe; gc.collect(); torch.cuda.empty_cache()
-    package()
+    need_sculpt = [a for a in ASSETS if not os.path.exists(f"{DEC_DIR}/{a[0]}_dec.glb")]
+    if need_sculpt:
+        shape_pipe = Hunyuan3DDiTFlowMatchingPipeline.from_pretrained(
+            "tencent/Hunyuan3D-2", subfolder="hunyuan3d-dit-v2-0", variant="fp16", device="cuda:0"
+        )
+        for slug, tris, _ in need_sculpt:
+            dec_p = f"{DEC_DIR}/{slug}_dec.glb"
+            try:
+                img = Image.open(f"{rgba_dir}/{slug}.png").convert("RGBA")
+                mesh = shape_pipe(
+                    image=img, num_inference_steps=32, octree_resolution=256, num_chunks=8000,
+                    generator=torch.manual_seed(42), output_type="trimesh"
+                )[0]
+                mesh = DegenerateFaceRemover()(FloaterRemover()(mesh))
+                raw_p = f"{WORKDIR}/{slug}_raw.glb"
+                mesh.export(raw_p)
+                tmp_obj = dec_p.replace(".glb", ".obj")
+                ms = pymeshlab.MeshSet()
+                ms.load_new_mesh(raw_p)
+                if ms.current_mesh().face_number() > tris:
+                    ms.meshing_decimation_quadric_edge_collapse(targetfacenum=tris, preservenormal=True, preserveboundary=True)
+                ms.save_current_mesh(tmp_obj)
+                trimesh.load(tmp_obj, force="mesh").export(dec_p)
+                os.remove(raw_p); os.remove(tmp_obj)
+                log(f"SCULPT OK: {slug} ({os.path.getsize(dec_p)/1048576:.2f} MB)")
+                gc.collect(); torch.cuda.empty_cache()
+            except Exception as e:
+                log(f"SCULPT FAIL {slug}: {e}\n{traceback.format_exc()[-400:]}")
+        del shape_pipe; gc.collect(); torch.cuda.empty_cache()
+        package()
 
     # Stage 3: Native 2K PBR Paint
     model_path = huggingface_hub.snapshot_download(
@@ -194,7 +206,7 @@ def main():
             continue
         try:
             mesh = trimesh.load(dec_p, force="mesh")
-            img = rembg(Image.open(f"{REF_DIR}/{slug}.png").convert("RGBA"))
+            img = Image.open(f"{rgba_dir}/{slug}.png").convert("RGBA")
             tex = paint_pipe(mesh, image=img)
             tex.export(out_p)
             log(f"PAINT OK: {slug} ({os.path.getsize(out_p)/1048576:.2f} MB)")
