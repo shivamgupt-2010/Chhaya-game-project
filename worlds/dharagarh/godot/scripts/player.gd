@@ -116,3 +116,5 @@ func _process(delta: float) -> void:
 	rotation = Vector3(0.0, yaw, 0.0)
 	if cam != null:
 		cam.rotation = Vector3(pitch, 0.0, 0.0)
+		var target_fov := 75.0 if (running and move.length() > 0.1) else 68.0
+		cam.fov = lerpf(cam.fov, target_fov, minf(1.0, delta * 7.5))

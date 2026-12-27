@@ -1,10 +1,10 @@
 extends Node3D
-## Dharagarh (Earth kingdom) — World 0 runtime for Godot 4.5 Mobile.
-## Mirrors preview/app.js: same assets/world.json layout, height grid, states A..F,
-## terrain/water/foliage shaders, instanced scatter, lighting pool, contact blobs,
-## dust/leaf/fire particles and the post grade.
+## Dharagarh (Earth kingdom) — World 0 runtime for Desktop Godot 4.5 Forward+.
+## Features: SDFGI, Volumetric Fog, SSAO, SSIL, SSR, AgX, 4096 4-split shadows,
+## ReflectionProbes, mossy prop weathering, waterfall gorge + mist, Archive god-rays,
+## flapping circling birds, rigged Chhaya cast auto-loader, HUD zone toast, fly-through (C).
 ##
-## Debug keys: 1..6 force beats A..F, 0 returns to zone-driven beats, F3 prints performance info.
+## Debug keys: 1..6 force beats A..F, 0 returns to zone-driven beats, C toggles fly-through, F3 perf.
 
 const WORLD_JSON := "res://assets/world.json"
 const HEIGHT_BIN := "res://assets/terrain/height_core.bin"
@@ -49,8 +49,26 @@ const FOLIAGE_CARDS := {
 	"shrub_card": [0.10, 1.9],
 	"grass_card": [0.30, 2.2],
 }
-## Emissive materials whose energy is pushed up (matches preview/app.js GLOW).
-const GLOW := {"glyph_glow": 1.25, "orb_glow": 1.85, "rune_teal": 1.35, "coal": 1.9}
+## Emissive materials whose energy is restrained for AgX (prevents white blowout on steles).
+const GLOW := {"glyph_glow": 0.95, "orb_glow": 1.65, "rune_teal": 1.15, "coal": 1.85}
+## Sandstone architectural props that receive Phase 3 world-space moss + base grime weathering.
+const WEATHERED_PROPS := [
+	"gate",
+	"ruin_arch",
+	"shrine",
+	"archive",
+	"wall",
+	"court_wall",
+	"house_w",
+	"shelter_e",
+	"pillar_ruin",
+	"pedestal",
+	"stair_ruin",
+	"door_frame",
+	"well",
+	"altar_path",
+	"stele",
+]
 ## Scatter tints: [min rgb, max rgb, variation]. Mirrors the tintOf() calls in preview/app.js.
 const SCATTER_TINT := {
 	"grass": [Vector3(0.70, 0.74, 0.60), Vector3(0.98, 0.90, 0.74), 0.08],
@@ -80,6 +98,8 @@ var leaf_mat: StandardMaterial3D
 var world_env: WorldEnvironment
 var terrain_mats: Array[ShaderMaterial] = []
 var foliage_mats: Array[ShaderMaterial] = []
+var waterfall_mats: Array[ShaderMaterial] = []
+var bird_nodes: Array[Node3D] = []
 
 var lights: Array = []
 var light_pool: Array[OmniLight3D] = []
@@ -94,6 +114,13 @@ var _clock := 0.0
 var _zone_timer := 0.0
 var _auto_beat := "A"
 var _manual_beat := false
+var _toast_label: Label
+var _toast_alpha := 0.0
+var _toast_hold := 0.0
+var _last_zone_name := ""
+var _flythrough := false
+var _fly_t := 0.0
+var _fly_cam: Camera3D
 
 
 func _ready() -> void:
@@ -102,10 +129,16 @@ func _ready() -> void:
 	_build_environment()
 	_build_terrain()
 	_build_water()
+	_build_waterfall_gorge()
 	_build_props()
 	_build_scatter()
 	_build_lights()
+	_build_archive_godrays()
+	_build_birds()
+	_build_reflection_probes()
+	_build_chhaya_cast()
 	_build_player()
+	_build_hud()
 	_build_particles()
 	_build_post()
 	weather = WeatherSystem.new()
@@ -281,26 +314,54 @@ func _build_environment() -> void:
 	env = Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_sky_contribution = 0.0
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_sky_contribution = 0.72
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_white = 6.0
+	env.tonemap_mode = Environment.TONE_MAPPER_AGX
+	env.tonemap_white = 8.0
 	env.tonemap_exposure = 1.0
+	# Desktop Forward+ GI / Occlusion / Reflections / Volumetrics
+	env.sdfgi_enabled = true
+	env.sdfgi_use_occlusion = true
+	env.sdfgi_read_sky_light = true
+	env.sdfgi_bounce_feedback = 0.65
+	env.sdfgi_cascades = 4
+	env.sdfgi_min_cell_size = 0.4
+	env.sdfgi_energy = 1.1
+	env.ssao_enabled = true
+	env.ssao_radius = 1.25
+	env.ssao_intensity = 1.8
+	env.ssao_power = 1.5
+	env.ssil_enabled = true
+	env.ssil_radius = 4.5
+	env.ssil_intensity = 0.85
+	env.ssr_enabled = true
+	env.ssr_max_steps = 48
+	env.ssr_fade_in = 0.15
+	env.ssr_fade_out = 2.0
+	env.volumetric_fog_enabled = true
+	env.volumetric_fog_density = 0.0045
+	env.volumetric_fog_anisotropy = 0.62
+	env.volumetric_fog_length = 220.0
+	env.volumetric_fog_detail_spread = 2.0
+	env.volumetric_fog_ambient_inject = 0.45
+	env.volumetric_fog_sky_affect = 0.25
 	env.glow_enabled = true
-	env.glow_intensity = 0.30
-	env.glow_strength = 0.92
-	env.glow_bloom = 0.05
-	env.glow_hdr_threshold = 1.05
-	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
+	env.glow_intensity = 0.36
+	env.glow_strength = 0.90
+	env.glow_bloom = 0.04
+	env.glow_hdr_threshold = 1.15
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
 	env.fog_enabled = true
 	env.fog_sky_affect = 0.0
-	env.fog_sun_scatter = 0.12
-	env.fog_aerial_perspective = 0.0
+	env.fog_sun_scatter = 0.24
+	env.fog_aerial_perspective = 0.48
+	env.fog_height = 2.5
+	env.fog_height_density = 0.018
 	env.adjustment_enabled = true
 	env.adjustment_brightness = 1.0
-	env.adjustment_contrast = 1.03
-	env.adjustment_saturation = 1.03
+	env.adjustment_contrast = 1.04
+	env.adjustment_saturation = 1.04
 
 	world_env = WorldEnvironment.new()
 	world_env.environment = env
@@ -308,17 +369,19 @@ func _build_environment() -> void:
 
 	sun = DirectionalLight3D.new()
 	sun.shadow_enabled = true
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sun.directional_shadow_max_distance = 95.0
-	sun.directional_shadow_split_1 = 0.2
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	sun.directional_shadow_max_distance = 180.0
+	sun.directional_shadow_split_1 = 0.10
+	sun.directional_shadow_split_2 = 0.24
+	sun.directional_shadow_split_3 = 0.50
 	sun.directional_shadow_blend_splits = true
 	sun.directional_shadow_fade_start = 0.85
-	sun.shadow_bias = 0.05
-	sun.shadow_normal_bias = 1.5
-	sun.shadow_blur = 1.8
-	sun.light_angular_distance = 0.7
+	sun.shadow_bias = 0.03
+	sun.shadow_normal_bias = 1.1
+	sun.shadow_blur = 1.4
+	sun.light_angular_distance = 0.55
 	sun.light_color = Color("#ffe2c2")
-	sun.light_energy = 3.0
+	sun.light_energy = 3.2
 	add_child(sun)
 
 	# subtle warm rim/back light behind the statue so its dark silhouette separates from
@@ -350,7 +413,7 @@ func _build_terrain() -> void:
 				if is_far > 0.5
 				else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 			)
-			mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+			mi.gi_mode = GeometryInstance3D.GI_MODE_STATIC
 			mi.lod_bias = 1.0
 
 
@@ -398,12 +461,15 @@ func _build_water() -> void:
 
 
 # ================================================================== props / blobs
-func _process_material(src: Material) -> Material:
-	var key := src.get_instance_id()
+func _process_material(src: Material, model: String = "", base_y: float = 0.0) -> Material:
+	var nm := String(src.resource_name)
+	var is_weathered := (
+		WEATHERED_PROPS.has(model) and not FOLIAGE_CARDS.has(nm) and not GLOW.has(nm)
+	)
+	var key := str(src.get_instance_id()) + ("_w" + str(roundi(base_y)) if is_weathered else "")
 	if _mat_cache.has(key):
 		return _mat_cache[key] as Material
 	var out: Material = src
-	var nm := String(src.resource_name)
 	if src is StandardMaterial3D:
 		var sm := src as StandardMaterial3D
 		if FOLIAGE_CARDS.has(nm):
@@ -412,6 +478,19 @@ func _process_material(src: Material) -> Material:
 		elif GLOW.has(nm):
 			sm.emission_enabled = true
 			sm.emission_energy_multiplier = float(GLOW[nm])
+		elif is_weathered and sm.albedo_texture != null:
+			var wm := ShaderMaterial.new()
+			wm.shader = load(SHADER_DIR + "prop_moss_wear.gdshader") as Shader
+			wm.set_shader_parameter("albedo_tex", sm.albedo_texture)
+			wm.set_shader_parameter("tint", sm.albedo_color)
+			wm.set_shader_parameter("roughness_val", maxf(sm.roughness, 0.72))
+			wm.set_shader_parameter("u_moss_strength", 0.56)
+			wm.set_shader_parameter("u_base_y", base_y)
+			if sm.normal_texture != null:
+				wm.set_shader_parameter("normal_tex", sm.normal_texture)
+				wm.set_shader_parameter("u_has_normal", 1.0)
+				wm.set_shader_parameter("normal_scale", sm.normal_scale)
+			out = wm
 	_mat_cache[key] = out
 	return out
 
@@ -498,9 +577,9 @@ func _build_props() -> void:
 			for s in mi.mesh.get_surface_count():
 				var m: Material = mi.get_active_material(s)
 				if m != null:
-					mi.set_surface_override_material(s, _process_material(m))
+					mi.set_surface_override_material(s, _process_material(m, model, py))
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-			mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+			mi.gi_mode = GeometryInstance3D.GI_MODE_STATIC
 		_add_blob(o.position, model, float(p.get("s", 1.0)))
 
 
@@ -722,6 +801,234 @@ func _make_fire_particles() -> CPUParticles3D:
 
 
 # ================================================================== player / particles / post
+# ================================================================== Phase 3-5 Forward+ landmarks & life
+func _build_waterfall_gorge() -> void:
+	var w: Dictionary = world.get("water", {}) as Dictionary
+	if w.is_empty():
+		return
+	var lx := float(w["x"])
+	var lz := float(w["z"])
+	var lr := float(w["r"])
+	var wy := float(w["y"])
+	var fall_defs := [
+		[lx - lr * 0.42, wy + 24.0, lz - lr * 0.96, 11.0, 50.0, 0.28],
+		[lx - lr * 0.14, wy + 26.0, lz - lr * 1.00, 14.0, 54.0, 0.08],
+		[lx + lr * 0.26, wy + 21.0, lz - lr * 0.95, 9.0, 44.0, -0.22],
+	]
+	for fd in fall_defs:
+		var wm := ShaderMaterial.new()
+		wm.shader = load(SHADER_DIR + "waterfall.gdshader") as Shader
+		wm.set_shader_parameter("u_speed", 1.35 + randf() * 0.4)
+		waterfall_mats.append(wm)
+		var qm := QuadMesh.new()
+		qm.size = Vector2(float(fd[3]), float(fd[4]))
+		var mi := MeshInstance3D.new()
+		mi.name = "WaterfallRibbon"
+		mi.mesh = qm
+		mi.material_override = wm
+		mi.position = Vector3(float(fd[0]), float(fd[1]), float(fd[2]))
+		mi.rotation.y = float(fd[5])
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mi)
+		var mist := CPUParticles3D.new()
+		mist.position = Vector3(float(fd[0]), wy + 2.2, float(fd[2]) + 2.5)
+		mist.amount = 28
+		mist.lifetime = 4.2
+		mist.preprocess = 2.0
+		mist.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+		mist.emission_box_extents = Vector3(float(fd[3]) * 0.65, 1.5, 4.0)
+		mist.direction = Vector3(0.0, 1.0, 0.35)
+		mist.spread = 38.0
+		mist.gravity = Vector3(0.0, 0.35, 0.0)
+		mist.initial_velocity_min = 0.8
+		mist.initial_velocity_max = 2.2
+		mist.scale_amount_min = 4.5
+		mist.scale_amount_max = 9.5
+		var mm := StandardMaterial3D.new()
+		mm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		mm.billboard_keep_scale = true
+		mm.albedo_texture = _soft_tex
+		mm.albedo_color = Color(0.84, 0.90, 0.96, 0.16)
+		mm.disable_receive_shadows = true
+		var mq := QuadMesh.new()
+		mq.size = Vector2(1.0, 1.0)
+		mq.material = mm
+		mist.mesh = mq
+		add_child(mist)
+
+
+func _build_archive_godrays() -> void:
+	var shafts := [
+		Vector3(-4.5, 8.5, -96.0),
+		Vector3(4.5, 8.5, -98.0),
+		Vector3(0.0, 9.2, -108.0),
+	]
+	var gm := StandardMaterial3D.new()
+	gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	gm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	gm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	gm.albedo_color = Color(1.0, 0.84, 0.56, 0.045)
+	gm.disable_receive_shadows = true
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.65
+	cyl.bottom_radius = 2.6
+	cyl.height = 14.0
+	cyl.radial_segments = 16
+	cyl.cap_top = false
+	cyl.cap_bottom = false
+	cyl.material = gm
+	for sp in shafts:
+		var mi := MeshInstance3D.new()
+		mi.name = "GodRayShaft"
+		mi.mesh = cyl
+		mi.position = sp
+		mi.rotation_degrees = Vector3(14.0, 0.0, -18.0)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mi)
+
+
+func _build_birds() -> void:
+	var bm := StandardMaterial3D.new()
+	bm.albedo_color = Color(0.08, 0.07, 0.06)
+	bm.roughness = 0.9
+	bm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var wing := BoxMesh.new()
+	wing.size = Vector3(0.65, 0.03, 0.22)
+	wing.material = bm
+	for i in 12:
+		var pivot := Node3D.new()
+		pivot.name = "Bird_" + str(i)
+		pivot.set_meta(
+			"center",
+			Vector3(-20.0 if i > 6 else 0.0, 28.0 + float(i % 5) * 4.5, -55.0 - float(i % 4) * 38.0)
+		)
+		pivot.set_meta("radius", 18.0 + float(i % 4) * 9.0)
+		pivot.set_meta("speed", 0.16 + float(i % 3) * 0.05)
+		pivot.set_meta("phase", float(i) * 1.13)
+		var lw := MeshInstance3D.new()
+		lw.mesh = wing
+		lw.position = Vector3(-0.32, 0.0, 0.0)
+		var rw := MeshInstance3D.new()
+		rw.mesh = wing
+		rw.position = Vector3(0.32, 0.0, 0.0)
+		pivot.add_child(lw)
+		pivot.add_child(rw)
+		add_child(pivot)
+		bird_nodes.append(pivot)
+
+
+func _build_reflection_probes() -> void:
+	var w: Dictionary = world.get("water", {}) as Dictionary
+	if not w.is_empty():
+		var lp := ReflectionProbe.new()
+		lp.name = "LakeProbe"
+		lp.position = Vector3(float(w["x"]), float(w["y"]) + 10.0, float(w["z"]))
+		lp.size = Vector3(220.0, 60.0, 220.0)
+		lp.update_mode = ReflectionProbe.UPDATE_ONCE
+		lp.box_projection = true
+		add_child(lp)
+	var ap := ReflectionProbe.new()
+	ap.name = "ArchiveProbe"
+	ap.position = Vector3(0.0, 6.0, -102.0)
+	ap.size = Vector3(44.0, 16.0, 38.0)
+	ap.update_mode = ReflectionProbe.UPDATE_ONCE
+	ap.box_projection = true
+	add_child(ap)
+
+
+func _build_chhaya_cast() -> void:
+	# Auto-loads our rigged 2K PBR CHHAYA characters if synced via pipeline/sync_cast_to_godot.py
+	var cast := [
+		[
+			"res://assets/characters/guardians/dharagarh_guardian.glb",
+			Vector3(0.0, ground_at(0.0, -34.0), -34.0),
+			0.0,
+			1.45,
+			"Idle_Breathe"
+		],
+		[
+			"res://assets/characters/guardians/jalmandal_guardian.glb",
+			Vector3(-104.0, ground_at(-104.0, -214.0), -214.0),
+			0.4,
+			1.50,
+			"Look_Around"
+		],
+		[
+			"res://assets/characters/npcs/gatekeeper_npc.glb",
+			Vector3(3.8, ground_at(3.8, 121.0), 121.0),
+			-0.35,
+			1.0,
+			"Idle_Breathe"
+		],
+		[
+			"res://assets/characters/npcs/archivist_npc.glb",
+			Vector3(-4.2, ground_at(-4.2, -96.0), -96.0),
+			0.45,
+			1.0,
+			"Talk_Gesture"
+		],
+		[
+			"res://assets/characters/heroes/maya.glb",
+			Vector3(-2.6, ground_at(-2.6, 152.0), 152.0),
+			0.15,
+			1.0,
+			"Idle_Breathe"
+		],
+		[
+			"res://assets/characters/heroes/devan.glb",
+			Vector3(2.8, ground_at(2.8, 150.0), 150.0),
+			-0.25,
+			1.0,
+			"Look_Around"
+		],
+	]
+	for item in cast:
+		var path := String(item[0])
+		if not FileAccess.file_exists(path):
+			continue
+		var node := _load_glb(path).duplicate() as Node3D
+		node.position = item[1] as Vector3
+		node.rotation.y = float(item[2])
+		node.scale = Vector3.ONE * float(item[3])
+		add_child(node)
+		for ch in node.find_children("*", "AnimationPlayer", true, false):
+			var ap := ch as AnimationPlayer
+			var clip := String(item[4])
+			if ap.has_animation(clip):
+				ap.play(clip)
+				break
+
+
+func _build_hud() -> void:
+	var layer := CanvasLayer.new()
+	layer.name = "HUD"
+	layer.layer = 12
+	_toast_label = Label.new()
+	_toast_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	_toast_label.offset_top = 42.0
+	_toast_label.offset_bottom = 96.0
+	_toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_toast_label.add_theme_font_size_override("font_size", 28)
+	_toast_label.add_theme_color_override("font_color", Color(0.98, 0.91, 0.78, 1.0))
+	_toast_label.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.75))
+	_toast_label.add_theme_constant_override("shadow_offset_y", 2)
+	_toast_label.modulate.a = 0.0
+	layer.add_child(_toast_label)
+	add_child(layer)
+
+
+func _show_zone_toast(zname: String) -> void:
+	if _toast_label == null or zname == _last_zone_name or zname.is_empty():
+		return
+	_last_zone_name = zname
+	_toast_label.text = zname.to_upper()
+	_toast_hold = 3.2
+	_toast_alpha = 1.0
+
+
 func _build_player() -> void:
 	var sp: Dictionary = (
 		world.get("spawn", {"x": 0.0, "y": 6.8, "z": 162.0, "yaw": 0.0}) as Dictionary
@@ -857,6 +1164,19 @@ func _unhandled_input(event: InputEvent) -> void:
 				weather.set_state(String(BEAT_KEYS[k.keycode - KEY_1]))
 		elif k.keycode == KEY_0:
 			_manual_beat = false
+		elif k.keycode == KEY_C:
+			_flythrough = not _flythrough
+			_fly_t = 0.0
+			if _fly_cam == null:
+				_fly_cam = Camera3D.new()
+				_fly_cam.fov = 62.0
+				_fly_cam.near = 0.2
+				_fly_cam.far = 2600.0
+				add_child(_fly_cam)
+			_fly_cam.current = _flythrough
+			if cam != null:
+				cam.current = not _flythrough
+			_show_zone_toast("SHOWCASE FLY-THROUGH" if _flythrough else _last_zone_name)
 		elif k.keycode == KEY_F3:
 			print(
 				(
@@ -873,6 +1193,52 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	_clock += delta
+	for wm in waterfall_mats:
+		wm.set_shader_parameter("u_time", _clock)
+	for b in bird_nodes:
+		var c: Vector3 = b.get_meta("center") as Vector3
+		var rr: float = float(b.get_meta("radius"))
+		var sp: float = float(b.get_meta("speed"))
+		var ph: float = float(b.get_meta("phase"))
+		var ang := _clock * sp + ph
+		b.position = c + Vector3(cos(ang) * rr, sin(ang * 2.1) * 1.8, sin(ang) * rr)
+		b.rotation.y = -ang
+		var flap := sin(_clock * 8.5 + ph * 3.0) * 0.42
+		if b.get_child_count() >= 2:
+			(b.get_child(0) as Node3D).rotation.z = flap
+			(b.get_child(1) as Node3D).rotation.z = -flap
+	if _toast_label != null:
+		if _toast_hold > 0.0:
+			_toast_hold -= delta
+			_toast_label.modulate.a = lerpf(
+				_toast_label.modulate.a, _toast_alpha, minf(1.0, delta * 3.5)
+			)
+		else:
+			_toast_label.modulate.a = lerpf(_toast_label.modulate.a, 0.0, minf(1.0, delta * 2.2))
+	if _flythrough and _fly_cam != null:
+		_fly_t += delta * 0.045
+		var pts := [
+			Vector3(0.0, 12.0, 165.0),
+			Vector3(8.0, 10.0, 95.0),
+			Vector3(-6.0, 10.0, 20.0),
+			Vector3(0.0, 12.0, -48.0),
+			Vector3(0.0, 11.0, -102.0),
+			Vector3(-96.0, 28.0, -210.0),
+		]
+		var look := [
+			Vector3(0.0, 8.0, 118.0),
+			Vector3(0.0, 6.0, 40.0),
+			Vector3(0.0, 7.0, -34.0),
+			Vector3(0.0, 7.0, -64.0),
+			Vector3(0.0, 5.0, -116.0),
+			Vector3(-150.0, 4.0, -290.0),
+		]
+		var u := fmod(_fly_t, float(pts.size()))
+		var i0 := int(floor(u)) % pts.size()
+		var i1 := (i0 + 1) % pts.size()
+		var frac := u - floor(u)
+		_fly_cam.position = (pts[i0] as Vector3).lerp(pts[i1] as Vector3, frac)
+		_fly_cam.look_at((look[i0] as Vector3).lerp(look[i1] as Vector3, frac), Vector3.UP)
 	if weather == null:
 		return
 	# zone-driven beat (Z0..Z6) unless the player forced one with the 1..6 keys
@@ -884,6 +1250,11 @@ func _process(delta: float) -> void:
 		if beat != _auto_beat:
 			_auto_beat = beat
 			weather.set_state(beat)
+		for z_v in world.get("zones", []):
+			var zn: Dictionary = z_v as Dictionary
+			if Vector2(p.x - float(zn["x"]), p.z - float(zn["z"])).length() < float(zn["r"]):
+				_show_zone_toast(String(zn.get("name", "")))
+				break
 	weather.advance(delta)
 	_apply_state(weather.current)
 
@@ -920,7 +1291,11 @@ func _apply_state(st: Dictionary) -> void:
 		env.ambient_light_color = hs.lerp(hg, 0.55)
 		env.ambient_light_energy = float(st["hemi_energy"]) * 0.55
 		env.fog_light_color = st["fog_color"] as Color
-		env.fog_density = float(st["fog_density"]) * 1.45
+		env.fog_density = float(st["fog_density"]) * 1.15
+		env.volumetric_fog_albedo = (st["fog_color"] as Color).lerp(st["sun_color"] as Color, 0.25)
+		env.volumetric_fog_density = clampf(
+			float(st["fog_density"]) * 1.65 + float(st["dust"]) * 0.008, 0.0022, 0.018
+		)
 		env.tonemap_exposure = float(st["exposure"])
 		env.adjustment_saturation = float(st["sat"])
 		env.adjustment_contrast = float(st["contrast"])
