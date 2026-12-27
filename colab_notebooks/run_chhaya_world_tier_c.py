@@ -61,19 +61,23 @@ def main():
         os.remove(tar_path)
     subprocess.run([BLENDER_BIN, "--version"], check=True)
 
-    # 3. Bake Cycles AO + UV2 lightmap GLBs for all 13 hero V2.1 architectures
+    # 3. Bake Cycles AO + UV2 lightmap GLBs (skip if already baked in /kaggle/working)
     world_dir = f"{REPO_DIR}/worlds/dharagarh"
     bake_py = f"{world_dir}/pipeline/bake_cycles_lightmaps.py"
-    log("Baking Cycles AO lightmaps (1024x1024, 48 spp) ...")
-    subprocess.run([
-        BLENDER_BIN, "--background", "--python", bake_py, "--",
-        "--models", f"{world_dir}/assets/v2/arch",
-        "--out", LM_DIR,
-        "--res", "1024", "--samples", "48",
-    ], check=False)
-    package()
+    existing_ao = [f for f in os.listdir(LM_DIR) if f.endswith("_ao.png")]
+    if len(existing_ao) >= 12:
+        log(f"SKIP Cycles AO bake: {len(existing_ao)} AO maps already present!")
+    else:
+        log("Baking Cycles AO lightmaps (1024x1024, 48 spp) ...")
+        subprocess.run([
+            BLENDER_BIN, "--background", "--python", bake_py, "--",
+            "--models", f"{world_dir}/assets/v2/arch",
+            "--out", LM_DIR,
+            "--res", "1024", "--samples", "48",
+        ], check=False)
+        package()
 
-    # 4. Render 4 film-grade Cycles AgX hero plates (1920x1080, 96 spp)
+    # 4. Render 4 film-grade Cycles AgX hero plates (1920x1080, 48 spp adaptive + OIDN + Mist Pass + Fog Glow)
     plate_py = f"{world_dir}/pipeline/render_tier_c_cycles_plate.py"
     for shot in ("aerial", "fortress", "bridge", "temple"):
         out_png = f"{PLATE_DIR}/dharagarh_v2_{shot}_1080p.png"
@@ -82,7 +86,7 @@ def main():
             BLENDER_BIN, "--background", "--python", plate_py, "--",
             "--world", world_dir,
             "--out", out_png,
-            "--w", "1920", "--h", "1080", "--samples", "96",
+            "--w", "1920", "--h", "1080", "--samples", "48",
             "--shot", shot,
         ], check=False).returncode
         if rc == 0 and os.path.exists(out_png):
