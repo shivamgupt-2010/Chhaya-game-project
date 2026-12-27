@@ -261,9 +261,9 @@ def compute_skin_weights(V: np.ndarray, world: np.ndarray):
     not_jaw = (yn > 0.895) | (yn < 0.84) | (V[:, 2] < head_z + 0.015 * H) | (np.abs(xn) > 0.065 * H)
     raw_w[not_jaw, 6] = 0.0
 
-    # Safety fallback: any zero-sum vertex binds to nearest bone
+    # Safety fallback: any near-zero vertex binds cleanly to nearest bone (prevents underflow after power)
     row_sum = raw_w.sum(axis=1)
-    bad = row_sum < 1e-8
+    bad = row_sum < 1e-5
     if bad.any():
         dists = np.stack([point_seg_dist_batch(V[bad], a, b) for a, b in segs], axis=1)
         nearest = np.argmin(dists, axis=1)
@@ -276,8 +276,14 @@ def compute_skin_weights(V: np.ndarray, world: np.ndarray):
     # Sort descending
     order = np.argsort(-w4, axis=1)
     j4 = top4[idx_rows, order].astype(np.uint16)
-    w4 = np.power(np.maximum(w4[idx_rows, order], 0.0), 1.45)
-    s4 = np.maximum(w4.sum(axis=1, keepdims=True), 1e-8)
+    w4 = np.maximum(w4[idx_rows, order], 0.0)
+    w4 = w4 / np.maximum(w4.sum(axis=1, keepdims=True), 1e-12)
+    w4 = np.power(w4, 1.45)
+    s4 = w4.sum(axis=1, keepdims=True)
+    bad2 = (s4[:, 0] < 1e-6)
+    if bad2.any():
+        w4[bad2] = np.array([1.0, 0.0, 0.0, 0.0], dtype=np.float32)
+        s4 = w4.sum(axis=1, keepdims=True)
     w4 = (w4 / s4).astype(np.float32)
     return j4, w4
 
