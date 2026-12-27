@@ -35,6 +35,10 @@
   .btn { background: rgba(19,23,34,0.86); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 6px 9px; font-size: 11px; font-weight: 600; cursor: pointer; }
   .btn.on { border-color: var(--accent2); color: var(--accent2); }
   #status { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); background: rgba(11,13,18,0.85); border: 1px solid var(--border); border-radius: 99px; padding: 5px 12px; font-size: 11px; color: var(--muted); pointer-events: none; white-space: nowrap; }
+  #animBar { display: none; gap: 6px; padding: 7px 10px; background: #0f131d; border-top: 1px solid var(--border); overflow-x: auto; align-items: center; }
+  #animBar.show { display: flex; }
+  .aclip { background: var(--panel2); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 5px 9px; font-size: 11px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+  .aclip.active { background: var(--accent); color: #111; border-color: var(--accent); }
   #drawer { height: 42%; min-height: 185px; max-height: 360px; background: var(--panel); border-top: 1px solid var(--border); display: flex; flex-direction: column; }
   .filterBar { display: flex; gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--border); overflow-x: auto; align-items: center; }
   .chip { background: var(--panel2); color: var(--muted); border: 1px solid var(--border); border-radius: 99px; padding: 5px 10px; font-size: 11px; font-weight: 600; white-space: nowrap; cursor: pointer; }
@@ -98,6 +102,7 @@
         </div>
         <div class="ctrls">
           <button class="btn on" id="btnSpin" type="button">Spin</button>
+          <button class="btn" id="btnBones" type="button">Bones</button>
           <button class="btn" id="btnWire" type="button">Wire</button>
           <button class="btn" id="btnLight" type="button">Key+</button>
           <button class="btn" id="btnReset" type="button">Reset</button>
@@ -105,6 +110,8 @@
       </div>
       <div id="status">Initializing WebGL…</div>
     </div>
+
+    <div id="animBar"></div>
 
     <div id="drawer">
       <div class="filterBar" id="filterBar">
@@ -211,7 +218,12 @@ let brightKey = false;
 let yaw = 0.55, pitch = 0.22, dist = 3.2;
 let target = new THREE.Vector3(0, 1.0, 0);
 let currentModel = null;
+let skelHelper = null;
+let showBones = false;
+let animClips = [];
+let activeClipIdx = 0;
 let mixer = null;
+const animBar = document.getElementById('animBar');
 const clock = new THREE.Clock();
 let allModels = [];
 let activeCat = 'all';
@@ -276,6 +288,11 @@ document.getElementById('btnSpin').addEventListener('click', (e) => {
   autoSpin = !autoSpin;
   e.currentTarget.classList.toggle('on', autoSpin);
 });
+document.getElementById('btnBones').addEventListener('click', (e) => {
+  showBones = !showBones;
+  e.currentTarget.classList.toggle('on', showBones);
+  if (skelHelper) skelHelper.visible = showBones;
+});
 document.getElementById('btnWire').addEventListener('click', (e) => {
   wireframe = !wireframe;
   e.currentTarget.classList.toggle('on', wireframe);
@@ -303,6 +320,10 @@ document.getElementById('btnReset').addEventListener('click', () => {
 
 function disposeCurrent() {
   if (mixer) { mixer.stopAllAction(); mixer = null; }
+  if (skelHelper) { scene.remove(skelHelper); skelHelper.dispose?.(); skelHelper = null; }
+  animClips = [];
+  animBar.classList.remove('show');
+  animBar.textContent = '';
   if (!currentModel) return;
   holder.remove(currentModel);
   currentModel.traverse((o) => {
@@ -403,9 +424,32 @@ function loadModel(item) {
         window.__dbg.calls = renderer.info.render.calls;
         window.__dbg.tris = renderer.info.render.triangles;
       }
+      if (bones > 0) {
+        skelHelper = new THREE.SkeletonHelper(root);
+        skelHelper.visible = showBones;
+        scene.add(skelHelper);
+      }
       if (gltf.animations && gltf.animations.length) {
         mixer = new THREE.AnimationMixer(root);
-        mixer.clipAction(gltf.animations[0]).play();
+        animClips = gltf.animations;
+        activeClipIdx = 0;
+        const playClip = (idx) => {
+          activeClipIdx = idx;
+          mixer.stopAllAction();
+          mixer.clipAction(animClips[idx]).reset().play();
+          document.querySelectorAll('.aclip').forEach((b, bi) => b.classList.toggle('active', bi === idx));
+        };
+        animBar.textContent = '';
+        animClips.forEach((cl, idx) => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'aclip' + (idx === 0 ? ' active' : '');
+          b.textContent = cl.name || ('Anim ' + (idx + 1));
+          b.addEventListener('click', () => playClip(idx));
+          animBar.appendChild(b);
+        });
+        animBar.classList.add('show');
+        playClip(0);
       }
       const parts = [
         item.size_mb + ' MB',
