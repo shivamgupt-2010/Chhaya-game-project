@@ -121,24 +121,26 @@ def main():
                 return wrap
             cls.from_pretrained = make_wrap(orig)
 
-    # Stage 1: Generate 4 isolated refs
-    from diffusers.pipelines.stable_diffusion_xl.pipeline_stable_diffusion_xl import StableDiffusionXLPipeline
-    pipe = StableDiffusionXLPipeline.from_pretrained(
-        "Lykon/dreamshaper-xl-v2-turbo", torch_dtype=torch.float16, variant="fp16"
-    ).to("cuda:0")
-    for slug, _, prompt in ASSETS:
-        rp = f"{REF_DIR}/{slug}.png"
-        if os.path.exists(rp):
-            continue
-        img = pipe(
-            prompt=prompt,
-            negative_prompt="cropped, shadows, floor, sky, clouds, forest background, blurry, cartoon, text, watermark, frame",
-            width=1024, height=1024, num_inference_steps=12, guidance_scale=2.0,
-            generator=torch.Generator("cuda:0").manual_seed(42),
-        ).images[0]
-        img.save(rp)
-        log(f"REF OK: {slug}")
-    del pipe; gc.collect(); torch.cuda.empty_cache()
+    # Stage 1: Generate 4 isolated refs (skip SDXL load completely if all refs already exist!)
+    need_refs = [a for a in ASSETS if not os.path.exists(f"{REF_DIR}/{a[0]}.png")]
+    if need_refs:
+        from diffusers.pipelines.stable_diffusion_xl.pipeline_stable_diffusion_xl import StableDiffusionXLPipeline
+        pipe = StableDiffusionXLPipeline.from_pretrained(
+            "Lykon/dreamshaper-xl-v2-turbo", torch_dtype=torch.float16, variant="fp16"
+        ).to("cuda:0")
+        for slug, _, prompt in need_refs:
+            rp = f"{REF_DIR}/{slug}.png"
+            img = pipe(
+                prompt=prompt,
+                negative_prompt="cropped, shadows, floor, sky, clouds, forest background, blurry, cartoon, text, watermark, frame",
+                width=1024, height=1024, num_inference_steps=12, guidance_scale=2.0,
+                generator=torch.Generator("cuda:0").manual_seed(42),
+            ).images[0]
+            img.save(rp)
+            log(f"REF OK: {slug}")
+        del pipe; gc.collect(); torch.cuda.empty_cache()
+    else:
+        log("SKIP Stage 1: all 4 refs already cached!")
 
     # Stage 2a: Pre-remove backgrounds on all 4 refs and free rembg/ONNX RAM before loading 6.5 GB DiT!
     from hy3dgen.rembg import BackgroundRemover
