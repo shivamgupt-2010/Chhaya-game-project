@@ -48,7 +48,20 @@ def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
     scene.render.engine = "CYCLES"
-    scene.cycles.device = "GPU"
+    try:
+        cp = bpy.context.preferences.addons["cycles"].preferences
+        cp.compute_device_type = "CUDA"
+        cp.get_devices()
+        gpu_ok = False
+        for d in cp.devices:
+            if d.type in ("CUDA", "OPTIX"):
+                d.use = True
+                gpu_ok = True
+        scene.cycles.device = "GPU" if gpu_ok else "CPU"
+        print(f"[CYCLES] device={scene.cycles.device} (cuda_found={gpu_ok})")
+    except Exception as e:
+        scene.cycles.device = "CPU"
+        print(f"[CYCLES] GPU init fallback to CPU: {e}")
     scene.cycles.samples = args.samples
     scene.cycles.max_bounces = 8
     scene.cycles.diffuse_bounces = 4
@@ -83,11 +96,22 @@ def main():
     nt.links.new(sky.outputs["Color"], bg.inputs["Color"])
     nt.links.new(bg.outputs["Background"], out.inputs["Surface"])
 
-    # Volumetric valley mist & god rays
+    # Bounded valley mist & god rays (clamps to 0 beyond 1400 m so Nishita sun is never blocked!)
+    geom = nt.nodes.new("ShaderNodeNewGeometry")
+    vlen_n = nt.nodes.new("ShaderNodeVectorMath")
+    vlen_n.operation = "LENGTH"
+    mr = nt.nodes.new("ShaderNodeMapRange")
+    mr.clamp = True
+    mr.inputs["From Min"].default_value = 0.0
+    mr.inputs["From Max"].default_value = 1400.0
+    mr.inputs["To Min"].default_value = 0.00028
+    mr.inputs["To Max"].default_value = 0.0
     vol = nt.nodes.new("ShaderNodeVolumeScatter")
-    vol.inputs["Color"].default_value = (0.58, 0.72, 0.88, 1.0)
-    vol.inputs["Density"].default_value = 0.00055
+    vol.inputs["Color"].default_value = (0.62, 0.76, 0.90, 1.0)
     vol.inputs["Anisotropy"].default_value = 0.65
+    nt.links.new(geom.outputs["Position"], vlen_n.inputs[0])
+    nt.links.new(vlen_n.outputs["Value"], mr.inputs["Value"])
+    nt.links.new(mr.outputs["Result"], vol.inputs["Density"])
     nt.links.new(vol.outputs["Volume"], out.inputs["Volume"])
 
     wdir = os.path.abspath(args.world)

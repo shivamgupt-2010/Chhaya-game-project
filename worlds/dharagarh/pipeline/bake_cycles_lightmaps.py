@@ -44,6 +44,26 @@ def parse_args():
     return ap.parse_args(argv)
 
 
+def enable_cycles_gpu(scene):
+    """Explicitly enable CUDA/OptiX GPUs in headless Blender 4.x (falls back to CPU cleanly)."""
+    import bpy
+    scene.render.engine = "CYCLES"
+    try:
+        cp = bpy.context.preferences.addons["cycles"].preferences
+        cp.compute_device_type = "CUDA"
+        cp.get_devices()
+        gpu_ok = False
+        for d in cp.devices:
+            if d.type in ("CUDA", "OPTIX"):
+                d.use = True
+                gpu_ok = True
+        scene.cycles.device = "GPU" if gpu_ok else "CPU"
+        print(f"[CYCLES] device={scene.cycles.device} (cuda_found={gpu_ok})")
+    except Exception as e:
+        scene.cycles.device = "CPU"
+        print(f"[CYCLES] GPU init fallback to CPU: {e}")
+
+
 def main():
     import bpy  # noqa: F401
     args = parse_args()
@@ -55,8 +75,7 @@ def main():
             print(f"[SKIP] {glb}")
             continue
         bpy.ops.wm.read_factory_settings(use_empty=True)
-        bpy.context.scene.render.engine = "CYCLES"
-        bpy.context.scene.cycles.device = "GPU"
+        enable_cycles_gpu(bpy.context.scene)
         bpy.context.scene.cycles.samples = args.samples
         bpy.context.scene.cycles.use_denoising = True
         bpy.context.scene.cycles.denoiser = "OPENIMAGEDENOISE"
