@@ -78,10 +78,12 @@ def main():
         subprocess.run(["git", "clone", "--depth", "1", "https://github.com/Tencent/Hunyuan3D-2.git", HY_DIR], check=True)
     subprocess.run([
         sys.executable, "-m", "pip", "install", "-q", "--upgrade-strategy", "only-if-needed",
-        "diffusers>=0.30.0", "transformers>=4.46.0,<4.52.0", "accelerate",
+        "numpy>=1.26,<2.2", "scipy>=1.11,<1.16",
+        "diffusers>=0.30.0,<0.34.0", "transformers>=4.46.0,<4.52.0", "accelerate",
+        "huggingface_hub>=0.25.0,<1.0",
         "einops", "omegaconf", "trimesh", "pymeshlab", "xatlas", "pygltflib",
-        "opencv-python-headless", "scipy", "scikit-image", "pillow",
-        "rembg", "onnxruntime", "ninja", "huggingface_hub", "pydantic>=2.0", "tqdm", "torchdiffeq",
+        "opencv-python-headless<4.12", "scikit-image", "pillow<12.0",
+        "rembg", "onnxruntime", "ninja", "pydantic>=2.0", "tqdm", "torchdiffeq",
     ], check=True)
     subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--no-deps", "-e", HY_DIR])
 
