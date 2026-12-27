@@ -58,11 +58,11 @@ void fragment() {
 	vec3 col = mix(bg_col * mix(vec3(1.0), u_shallow_col * 2.2, 0.35), tint, clamp(absorb * 0.82 + 0.16, 0.0, 0.94));
 	col = mix(col, u_foam_col, foam * 0.58);
 
-	// Fresnel glancing sheen
-	float fres = pow(1.0 - max(dot(normalize(VIEW), normalize((VIEW_MATRIX * vec4(n_ws, 0.0)).xyz)), 0.0), 4.0);
-	ALBEDO = col;
-	ROUGHNESS = mix(0.04, 0.36, foam);
-	SPECULAR = mix(0.82, 1.0, fres);
-	METALLIC = 0.0;
+	// Fresnel mirror-like Planar Reflection blend (makes Shivkund Lake & calm pools shine like Dal Lake!)
+	float fres = 0.12 + 0.88 * pow(1.0 - max(dot(normalize(VIEW), normalize((VIEW_MATRIX * vec4(n_ws, 0.0)).xyz)), 0.0), 3.6);
+	ALBEDO = mix(col, vec3(0.68, 0.78, 0.88), fres * 0.24 * (1.0 - foam));
+	ROUGHNESS = mix(0.025, 0.34, foam);
+	SPECULAR = mix(0.88, 1.0, fres);
+	METALLIC = mix(0.18, 0.0, foam);
 	NORMAL = normalize((VIEW_MATRIX * vec4(n_ws, 0.0)).xyz);
 }

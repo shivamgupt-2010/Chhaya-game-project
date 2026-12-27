@@ -237,10 +237,91 @@ func _build_environment() -> void:
 	sun = DirectionalLight3D.new()
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-	sun.directional_shadow_max_distance = 220.0
-	sun.shadow_bias = 0.03
-	sun.shadow_normal_bias = 1.1
+	sun.directional_shadow_blend_splits = true
+	sun.directional_shadow_max_distance = 240.0
+	sun.shadow_bias = 0.025
+	sun.shadow_normal_bias = 1.2
+	sun.shadow_blur = 2.4
 	add_child(sun)
+	_build_reflection_probes()
+	_build_waterfall_mist_and_embers()
+
+
+func _build_reflection_probes() -> void:
+	# Mirror-sharp reflections on Shivkund Lake & the Stone Bridge river gorge
+	var probes := [
+		["ShivkundProbe", Vector3(-290.0, 344.0, -370.0), Vector3(190.0, 55.0, 160.0)],
+		["GorgeProbe", Vector3(205.0, 206.0, -20.0), Vector3(140.0, 95.0, 220.0)],
+		["CourtyardProbe", Vector3(0.0, 286.0, -40.0), Vector3(210.0, 48.0, 170.0)],
+	]
+	for p in probes:
+		var rp := ReflectionProbe.new()
+		rp.name = String(p[0])
+		rp.position = p[1] as Vector3
+		rp.size = p[2] as Vector3
+		rp.update_mode = ReflectionProbe.UPDATE_ONCE
+		rp.box_projection = true
+		rp.enable_shadows = false
+		rp.intensity = 1.05
+		add_child(rp)
+
+
+func _build_waterfall_mist_and_embers() -> void:
+	# Eternal Falls & Yajna Falls roaring mist plume particles (Reel #9: Particles!)
+	var falls := [
+		["EternalMist", Vector3(240.0, 248.0, -425.0), 420, 28.0, 18.0],
+		["YajnaMist", Vector3(-145.0, 148.0, 326.0), 220, 18.0, 10.0],
+	]
+	for f in falls:
+		var pt := CPUParticles3D.new()
+		pt.name = String(f[0])
+		pt.position = f[1] as Vector3
+		pt.amount = int(f[2])
+		pt.lifetime = 3.8
+		pt.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+		pt.emission_box_extents = Vector3(float(f[3]), 4.0, float(f[3]) * 0.45)
+		pt.direction = Vector3(0.0, 1.0, 0.35)
+		pt.spread = 38.0
+		pt.initial_velocity_min = 3.5
+		pt.initial_velocity_max = 9.0
+		pt.gravity = Vector3(0.0, 0.8, 0.0)
+		pt.scale_amount_min = 4.5
+		pt.scale_amount_max = 11.5
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(0.86, 0.93, 0.98, 0.24)
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		var quad := QuadMesh.new()
+		quad.size = Vector2(1.0, 1.0)
+		quad.material = mat
+		pt.mesh = quad
+		add_child(pt)
+	# Warm glowing ember motes rising over key temple braziers & Yajna Kund
+	for ep in [Vector3(0.0, 281.0, 48.0), Vector3(-225.0, 155.0, 355.0), Vector3(85.0, 372.0, -342.0)]:
+		var em := CPUParticles3D.new()
+		em.position = ep
+		em.amount = 48
+		em.lifetime = 2.6
+		em.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+		em.emission_box_extents = Vector3(6.5, 0.8, 6.5)
+		em.direction = Vector3(0.0, 1.0, 0.0)
+		em.spread = 22.0
+		em.initial_velocity_min = 1.2
+		em.initial_velocity_max = 3.4
+		em.gravity = Vector3(0.0, 0.35, 0.0)
+		var em_mat := StandardMaterial3D.new()
+		em_mat.albedo_color = Color(1.0, 0.72, 0.26, 0.9)
+		em_mat.emission_enabled = true
+		em_mat.emission = Color(1.0, 0.65, 0.20)
+		em_mat.emission_energy_multiplier = 3.2
+		em_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		em_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		var eq := QuadMesh.new()
+		eq.size = Vector2(0.18, 0.18)
+		eq.material = em_mat
+		em.mesh = eq
+		add_child(em)
 
 
 func _load_glb_scene(path: String) -> Node3D:
@@ -287,6 +368,7 @@ func _build_architectures() -> void:
 	var arr: Variant = JSON.parse_string(FileAccess.get_file_as_string(pp))
 	if typeof(arr) != TYPE_ARRAY:
 		return
+	var arch_sh := load(SHADER_DIR + "temperate_arch_pbr.gdshader") as Shader
 	var cache: Dictionary = {}
 	for it_v in arr as Array:
 		var it: Dictionary = it_v as Dictionary
@@ -295,9 +377,13 @@ func _build_architectures() -> void:
 			# Auto hot-swap Tier B sculpted 2K PBR when available from Kaggle T4.
 			var tier_b_path := "res://assets/v2/arch_tierb/" + mdl + ".glb"
 			var load_path := ARCH_DIR + mdl + ".glb"
-			if FileAccess.file_exists(tier_b_path):
+			var is_tier_b := FileAccess.file_exists(tier_b_path)
+			if is_tier_b:
 				load_path = tier_b_path
-			cache[mdl] = _load_glb_scene(load_path)
+			var loaded := _load_glb_scene(load_path)
+			if loaded != null and not is_tier_b and arch_sh != null:
+				_apply_arch_pbr(loaded, arch_sh)
+			cache[mdl] = loaded
 		var src := cache[mdl] as Node3D
 		if src == null:
 			continue
@@ -311,6 +397,26 @@ func _build_architectures() -> void:
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 			if m.mesh != null:
 				m.create_trimesh_collision()
+
+
+func _apply_arch_pbr(root: Node3D, sh: Shader) -> void:
+	for mi in root.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		if m.mesh == null:
+			continue
+		for s in range(m.mesh.get_surface_count()):
+			var base := m.mesh.surface_get_material(s) as StandardMaterial3D
+			if base == null or base.emission_enabled:
+				continue
+			if base.albedo_color.a < 0.96:
+				continue
+			var sm := ShaderMaterial.new()
+			sm.shader = sh
+			sm.set_shader_parameter("u_base_color", base.albedo_color)
+			sm.set_shader_parameter("u_roughness", base.roughness)
+			sm.set_shader_parameter("u_metallic", base.metallic)
+			sm.set_shader_parameter("u_rain_wetness", _rain_wet)
+			m.set_surface_override_material(s, sm)
 
 
 func _build_chhaya_cast() -> void:

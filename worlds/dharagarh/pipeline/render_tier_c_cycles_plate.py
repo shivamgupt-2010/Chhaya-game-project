@@ -72,9 +72,11 @@ def main():
     scene.render.resolution_x = args.w
     scene.render.resolution_y = args.h
     scene.render.resolution_percentage = 100
+    scene.render.use_motion_blur = True
+    scene.render.motion_blur_shutter = 0.45
     scene.view_settings.view_transform = "AgX"
     scene.view_settings.look = "AgX - Medium High Contrast"
-    scene.view_settings.exposure = -0.25
+    scene.view_settings.exposure = -0.18
 
     # Physical Nishita Sky
     world = bpy.data.worlds.new("DharagarhV2Sky")

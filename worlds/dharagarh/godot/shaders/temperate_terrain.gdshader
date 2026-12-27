@@ -69,13 +69,20 @@ void fragment() {
 	float aerial = smoothstep(190.0, 980.0, dist);
 	col = mix(col, u_mist_col, clamp(aerial * 0.55, 0.0, 0.60));
 
-	// Procedural micro-normal perturbation
-	float bump = (n2 - 0.5) * 0.16 + (n3 - 0.5) * cliff * 0.24;
-	NORMAL = normalize(NORMAL + vec3(bump, 0.0, -bump * 0.8));
+	// Finite-difference procedural Normal Map (crisp cliff cracks & soil relief!)
+	float h0 = n1 * 0.65 + n2 * 0.35;
+	float hx = vnoise((wpos.xz + vec2(0.45, 0.0)) * 0.14) * 0.65 + vnoise((wpos.xz + vec2(0.45, 0.0)) * 0.68) * 0.35;
+	float hz = vnoise((wpos.xz + vec2(0.0, 0.45)) * 0.14) * 0.65 + vnoise((wpos.xz + vec2(0.0, 0.45)) * 0.68) * 0.35;
+	vec3 nmap = vec3((h0 - hx) * (1.2 + cliff * 1.4), 0.0, (h0 - hz) * (1.2 + cliff * 1.4));
+	NORMAL = normalize(NORMAL + nmap);
+
+	// Spatially varying Roughness Map (glossy rain puddles on flat ground vs matte velvet moss!)
+	float puddle = smoothstep(0.68, 0.84, n1) * smoothstep(0.86, 0.96, wnrm.y) * wet;
+	col = mix(col, col * 0.58, puddle * 0.72);
 
 	ALBEDO = col;
 	AO = ao;
-	ROUGHNESS = clamp(mix(mix(0.92, 0.70, cliff), 0.20, max(wet * 0.82, waterline * 0.65)), 0.15, 1.0);
-	SPECULAR = mix(0.24, 0.68, max(wet, waterline * 0.7));
+	ROUGHNESS = clamp(mix(mix(mix(0.92, 0.70, cliff), 0.20, max(wet * 0.82, waterline * 0.65)), 0.05, puddle), 0.05, 1.0);
+	SPECULAR = mix(0.24, 0.92, max(max(wet, waterline * 0.7), puddle));
 	METALLIC = 0.0;
 }
