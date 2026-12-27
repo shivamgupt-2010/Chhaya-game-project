@@ -133,6 +133,7 @@ func _ready() -> void:
 	_build_water()
 	_build_chunks()
 	_build_architectures()
+	_build_tier_b_hero_props()
 	_build_chhaya_cast()
 	_build_audio()
 	_build_player()
@@ -417,6 +418,53 @@ func _apply_arch_pbr(root: Node3D, sh: Shader) -> void:
 			sm.set_shader_parameter("u_metallic", base.metallic)
 			sm.set_shader_parameter("u_rain_wetness", _rain_wet)
 			m.set_surface_override_material(s, sm)
+
+
+func _build_tier_b_hero_props() -> void:
+	# Sculpted 2K PBR Hunyuan3D-2 hero accents from Tier B (assets/v2/arch_tierb/).
+	# Placed beside/around landmarks so engineered enterable interiors stay intact.
+	var placements := [
+		["mossy_headless_guardian", -10.0, 56.0, 4.8, 0.25],
+		["mossy_headless_guardian", 10.0, 56.0, 4.8, -0.25],
+		["mossy_headless_guardian", 374.0, 42.0, 5.4, -0.7],
+		["mossy_headless_guardian", 74.0, -346.0, 5.2, 0.2],
+		["temple_dome_tower", 112.0, -365.0, 14.0, 0.4],
+		["temple_dome_tower", -18.0, -118.0, 12.5, -0.3],
+		["layered_cliff_buttress", 224.0, -408.0, 26.0, 0.15],
+		["layered_cliff_buttress", 268.0, -412.0, 28.0, -0.35],
+		["layered_cliff_buttress", 184.0, -28.0, 22.0, 1.45],
+		["layered_cliff_buttress", 228.0, -14.0, 22.0, -1.65],
+		["arched_stone_bridge", 295.0, 212.0, 18.0, 0.0],
+	]
+	var cache: Dictionary = {}
+	for it in placements:
+		var slug := String(it[0])
+		var path := "res://assets/v2/arch_tierb/" + slug + ".glb"
+		if not cache.has(slug):
+			cache[slug] = _load_glb_scene(path) if FileAccess.file_exists(path) else null
+		var src := cache[slug] as Node3D
+		if src == null:
+			continue
+		var o := src.duplicate() as Node3D
+		var target_h := float(it[3])
+		var min_y := INF
+		var max_y := -INF
+		for mi in o.find_children("*", "MeshInstance3D", true, false):
+			var m := mi as MeshInstance3D
+			if m.mesh == null:
+				continue
+			var ab := m.mesh.get_aabb()
+			min_y = minf(min_y, ab.position.y)
+			max_y = maxf(max_y, ab.position.y + ab.size.y)
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		var raw_h := maxf(max_y - min_y, 0.001)
+		var sc := target_h / raw_h
+		var x := float(it[1])
+		var z := float(it[2])
+		o.scale = Vector3.ONE * sc
+		o.position = Vector3(x, ground_at(x, z) - min_y * sc - 0.15, z)
+		o.rotation.y = float(it[4])
+		add_child(o)
 
 
 func _build_chhaya_cast() -> void:
