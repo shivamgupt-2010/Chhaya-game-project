@@ -25,14 +25,15 @@ os.environ["USE_FLAX"] = "0"
 os.environ["USE_JAX"] = "0"
 os.environ["TOKENIZERS_PARALLELISM"] = "false"
 
-WORKDIR = "/kaggle/working"
+WORKDIR = os.environ.get("CHHAYA_WORKDIR", "/kaggle/working")
 HY_DIR = f"{WORKDIR}/Hunyuan3D-2"
 REF_DIR = f"{WORKDIR}/tier_b_refs"
 DEC_DIR = f"{WORKDIR}/tier_b_dec"
+DEL_DIR = f"{WORKDIR}/tier_b_delight"
 OUT_DIR = f"{WORKDIR}/tier_b_glbs"
 LOG = f"{WORKDIR}/tier_b.log"
 
-for d in (REF_DIR, DEC_DIR, OUT_DIR):
+for d in (REF_DIR, DEC_DIR, DEL_DIR, OUT_DIR):
     os.makedirs(d, exist_ok=True)
 
 
@@ -46,10 +47,12 @@ def log(msg: str):
 def package():
     pkg = f"{WORKDIR}/tier_b_pkg"
     shutil.rmtree(pkg, ignore_errors=True)
-    for sub in ("refs", "glbs", "dec_glbs"):
+    for sub in ("refs", "delight", "glbs", "dec_glbs"):
         os.makedirs(f"{pkg}/{sub}", exist_ok=True)
     for p in glob.glob(f"{REF_DIR}/*"):
         shutil.copy2(p, f"{pkg}/refs/{os.path.basename(p)}")
+    for p in glob.glob(f"{DEL_DIR}/*"):
+        shutil.copy2(p, f"{pkg}/delight/{os.path.basename(p)}")
     for p in glob.glob(f"{OUT_DIR}/*.glb"):
         shutil.copy2(p, f"{pkg}/glbs/{os.path.basename(p)}")
     for p in glob.glob(f"{DEC_DIR}/*.glb"):
@@ -189,33 +192,183 @@ def main():
         del shape_pipe; gc.collect(); torch.cuda.empty_cache()
         package()
 
-    # Stage 3: Native 2K PBR Paint
+    # Stage 3: Native 2K PBR Paint — split into isolated subprocesses (Pass 3a delight + Pass 3b paint)
+    # and patch hunyuanpaint/unet/modules.py to mmap the 3.5GB fp16 safetensors instead of 7GB fp32 .bin!
     model_path = huggingface_hub.snapshot_download(
         "tencent/Hunyuan3D-2",
         allow_patterns=["hunyuan3d-delight-v2-0/*", "hunyuan3d-paint-v2-0-turbo/*"],
     )
-    from hy3dgen.texgen.pipelines import Hunyuan3DPaintPipeline, Hunyuan3DTexGenConfig
-    cfg = Hunyuan3DTexGenConfig(
-        os.path.join(model_path, "hunyuan3d-delight-v2-0"),
-        os.path.join(model_path, "hunyuan3d-paint-v2-0-turbo"),
-        "hunyuan3d-paint-v2-0-turbo",
+    slugs = [s for s, _, _ in ASSETS]
+
+    def _run_sub(label: str, code: str) -> int:
+        sp = f"{WORKDIR}/{label}.py"
+        with open(sp, "w") as f:
+            f.write(code)
+        env = os.environ.copy()
+        env.update({"CUDA_VISIBLE_DEVICES": "0", "USE_TF": "0", "USE_FLAX": "0", "USE_JAX": "0", "TOKENIZERS_PARALLELISM": "false", "PYTHONUNBUFFERED": "1"})
+        log(f"START {label}")
+        p = subprocess.Popen([sys.executable, "-u", sp], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1, env=env)
+        for line in p.stdout:
+            log(line.rstrip())
+        rc = p.wait()
+        log(f"END {label} rc={rc}")
+        return rc
+
+    if any(not os.path.exists(f"{DEL_DIR}/{s}.png") for s in slugs):
+        pass3a = f"""
+import gc, os, sys, types, numpy as np, torch
+from PIL import Image
+sys.path.insert(0, {HY_DIR!r})
+fake = types.ModuleType('transformers.masking_utils')
+fake.create_causal_mask = lambda *a, **k: None
+sys.modules.setdefault('transformers.masking_utils', fake)
+from hy3dgen.texgen.pipelines import Hunyuan3DTexGenConfig
+from hy3dgen.texgen.utils.dehighlight_utils import Light_Shadow_Remover
+
+def recenter_rgba(image, border_ratio=0.2):
+    if image.mode != 'RGBA':
+        return image.convert('RGB')
+    alpha = np.array(image)[:, :, 3]
+    nz = np.argwhere(alpha > 0)
+    if nz.size == 0:
+        return image
+    r0, c0 = nz.min(axis=0); r1, c1 = nz.max(axis=0)
+    crop = image.crop((c0, r0, c1 + 1, r1 + 1))
+    w, h = crop.size
+    bw, bh = int(w * border_ratio), int(h * border_ratio)
+    sq = max(w + 2 * bw, h + 2 * bh)
+    out = Image.new('RGBA', (sq, sq), (255, 255, 255, 0))
+    out.paste(crop, ((sq - (w + 2 * bw)) // 2 + bw, (sq - (h + 2 * bh)) // 2 + bh))
+    return out
+
+cfg = Hunyuan3DTexGenConfig(
+    os.path.join({model_path!r}, 'hunyuan3d-delight-v2-0'),
+    os.path.join({model_path!r}, 'hunyuan3d-paint-v2-0-turbo'),
+    'hunyuan3d-paint-v2-0-turbo',
+)
+delight = Light_Shadow_Remover(cfg)
+for s in {slugs!r}:
+    out = f'{DEL_DIR}/{{s}}.png'
+    if os.path.exists(out):
+        continue
+    src = f'{rgba_dir}/{{s}}.png'
+    if not os.path.exists(src):
+        continue
+    res = delight(recenter_rgba(Image.open(src).convert('RGBA')))
+    res.save(out)
+    print('DELIGHT OK:', s, flush=True)
+    gc.collect(); torch.cuda.empty_cache()
+"""
+        _run_sub("pass3a_delight", pass3a)
+
+    if any(not os.path.exists(f"{OUT_DIR}/{s}.glb") for s in slugs):
+        # Patch modules.py to load safetensors (3.5 GB fp16) instead of 7 GB fp32 .bin!
+        mod_candidates = [
+            f"{HY_DIR}/hy3dgen/texgen/hunyuanpaint/unet/modules.py",
+            os.path.join(model_path, "hunyuan3d-paint-v2-0-turbo", "unet", "modules.py"),
+            os.path.expanduser("~/.cache/huggingface/modules/diffusers_modules/local/modules.py"),
+        ]
+        patch_snip = (
+            "st_p = os.path.join(os.path.dirname(unet_ckpt_path), 'diffusion_pytorch_model.safetensors')\n"
+            "        if os.path.exists(st_p):\n"
+            "            from safetensors.torch import load_file as _st_load\n"
+            "            unet_ckpt = _st_load(st_p, device='cpu')\n"
+            "        else:\n"
+            "            unet_ckpt = torch.load(unet_ckpt_path, map_location='cpu', weights_only=True)"
+        )
+        for mp_file in mod_candidates:
+            if os.path.exists(mp_file):
+                src = open(mp_file).read()
+                if "safetensors.torch" not in src and "unet_ckpt = torch.load(unet_ckpt_path" in src:
+                    open(mp_file, "w").write(src.replace(
+                        "unet_ckpt = torch.load(unet_ckpt_path, map_location='cpu', weights_only=True)",
+                        patch_snip,
+                    ))
+                    log(f"PATCHED safetensors loader in: {mp_file}")
+
+        pass3b = f"""
+import gc, os, sys, traceback, types, torch, trimesh
+from PIL import Image
+sys.path.insert(0, {HY_DIR!r})
+fake = types.ModuleType('transformers.masking_utils')
+fake.create_causal_mask = lambda *a, **k: None
+sys.modules.setdefault('transformers.masking_utils', fake)
+import diffusers
+orig_fp = diffusers.DiffusionPipeline.from_pretrained.__func__
+@classmethod
+def low_mem_fp(cls, *a, **kw):
+    kw['low_cpu_mem_usage'] = True
+    kw.setdefault('torch_dtype', torch.float16)
+    return orig_fp(cls, *a, **kw)
+diffusers.DiffusionPipeline.from_pretrained = low_mem_fp
+
+from hy3dgen.texgen.pipelines import Hunyuan3DPaintPipeline, Hunyuan3DTexGenConfig
+from hy3dgen.texgen.utils.multiview_utils import Multiview_Diffusion_Net
+import hy3dgen.texgen.utils.multiview_utils as _mvu
+
+def light_load(self):
+    torch.cuda.empty_cache()
+    self.models['delight_model'] = lambda img: img
+    self.models['multiview_model'] = Multiview_Diffusion_Net(self.config)
+Hunyuan3DPaintPipeline.load_models = light_load
+
+def low_ram_mv_init(self, config):
+    from diffusers import DiffusionPipeline, EulerAncestralDiscreteScheduler, LCMScheduler
+    self.device = config.device
+    self.view_size = 512
+    cp = os.path.join(os.path.dirname(os.path.abspath(_mvu.__file__)), '..', 'hunyuanpaint')
+    # Ensure cached diffusers module also uses safetensors mmap before loading!
+    hf_mod = os.path.expanduser('~/.cache/huggingface/modules/diffusers_modules/local/modules.py')
+    if os.path.exists(hf_mod):
+        s = open(hf_mod).read()
+        if 'safetensors.torch' not in s and 'unet_ckpt = torch.load(unet_ckpt_path' in s:
+            open(hf_mod, 'w').write(s.replace(
+                "unet_ckpt = torch.load(unet_ckpt_path, map_location='cpu', weights_only=True)",
+                "st_p = os.path.join(os.path.dirname(unet_ckpt_path), 'diffusion_pytorch_model.safetensors'); unet_ckpt = __import__('safetensors.torch', fromlist=['load_file']).load_file(st_p, device='cpu') if os.path.exists(st_p) else torch.load(unet_ckpt_path, map_location='cpu', weights_only=True)",
+            ))
+    pipeline = DiffusionPipeline.from_pretrained(
+        config.multiview_ckpt_path, trust_remote_code=True, custom_pipeline=cp,
+        torch_dtype=torch.float16, low_cpu_mem_usage=True,
     )
-    paint_pipe = Hunyuan3DPaintPipeline(cfg)
-    for slug, _, _ in ASSETS:
-        dec_p = f"{DEC_DIR}/{slug}_dec.glb"
-        out_p = f"{OUT_DIR}/{slug}.glb"
-        if not os.path.exists(dec_p) or os.path.exists(out_p):
-            continue
-        try:
-            mesh = trimesh.load(dec_p, force="mesh")
-            img = Image.open(f"{rgba_dir}/{slug}.png").convert("RGBA")
-            tex = paint_pipe(mesh, image=img)
-            tex.export(out_p)
-            log(f"PAINT OK: {slug} ({os.path.getsize(out_p)/1048576:.2f} MB)")
-            package()
-            torch.cuda.empty_cache()
-        except Exception as e:
-            log(f"PAINT FAIL {slug}: {e}\n{traceback.format_exc()[-400:]}")
+    if config.pipe_name in ['hunyuanpaint']:
+        pipeline.scheduler = EulerAncestralDiscreteScheduler.from_config(pipeline.scheduler.config, timestep_spacing='trailing')
+    elif config.pipe_name in ['hunyuanpaint-turbo']:
+        pipeline.scheduler = LCMScheduler.from_config(pipeline.scheduler.config, timestep_spacing='trailing')
+        pipeline.set_turbo(True)
+    pipeline.set_progress_bar_config(disable=True)
+    for attr in ('unet', 'vae', 'text_encoder', 'image_encoder'):
+        mod = getattr(pipeline, attr, None)
+        if mod is not None and hasattr(mod, 'to'):
+            setattr(pipeline, attr, mod.to(self.device))
+            gc.collect()
+    self.pipeline = pipeline
+Multiview_Diffusion_Net.__init__ = low_ram_mv_init
+
+cfg = Hunyuan3DTexGenConfig(
+    os.path.join({model_path!r}, 'hunyuan3d-delight-v2-0'),
+    os.path.join({model_path!r}, 'hunyuan3d-paint-v2-0-turbo'),
+    'hunyuan3d-paint-v2-0-turbo',
+)
+pp = Hunyuan3DPaintPipeline(cfg)
+for s in {slugs!r}:
+    dec_p = f'{DEC_DIR}/{{s}}_dec.glb'
+    del_p = f'{DEL_DIR}/{{s}}.png'
+    out_p = f'{OUT_DIR}/{{s}}.glb'
+    if not os.path.exists(dec_p) or not os.path.exists(del_p) or os.path.exists(out_p):
+        continue
+    try:
+        mesh = trimesh.load(dec_p, force='mesh')
+        img = Image.open(del_p).convert('RGB')
+        tex = pp(mesh, image=img)
+        tex.export(out_p)
+        print('PAINT OK:', s, round(os.path.getsize(out_p)/1048576, 2), 'MB', flush=True)
+        gc.collect(); torch.cuda.empty_cache()
+    except Exception as e:
+        print('PAINT FAIL:', s, e, flush=True)
+        traceback.print_exc()
+"""
+        _run_sub("pass3b_paint", pass3b)
+        package()
     log("=== TIER B COMPLETE ===")
 
 
