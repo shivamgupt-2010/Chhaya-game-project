@@ -1,0 +1,14 @@
+<!doctype html><html><body style="margin:0;background:#203"><script type="importmap">{ "imports": { "three": "./libs/three.module.js" } }</script>
+<script type="module">
+import * as THREE from 'three';
+const renderer=new THREE.WebGLRenderer({antialias:false, preserveDrawingBuffer:true});
+renderer.setSize(320,180); document.body.appendChild(renderer.domElement);
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x224466);
+const cam=new THREE.PerspectiveCamera(60,320/180,0.1,100); cam.position.z=3;
+const m=new THREE.Mesh(new THREE.BoxGeometry(1,1,1), new THREE.MeshBasicMaterial({color:0xff8800})); scene.add(m); m.rotation.set(0.5,0.6,0);
+renderer.render(scene,cam);
+window.__APP_READY=true;
+window.__setShot=async()=>{renderer.render(scene,cam); window.__SHOT_READY=true;};
+window.addEventListener('DOMContentLoaded',()=>{});
+setTimeout(()=>{ console.log('alive 1s'); try{renderer.render(scene,cam); console.log('rerender ok');}catch(e){console.log('ERR',e.message)} }, 1000);
+</script></body></html>
