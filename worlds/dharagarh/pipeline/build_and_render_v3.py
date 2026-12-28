@@ -618,8 +618,27 @@ def _load_ph_model(bpy, cc0_dir: str, aid: str, foliage_sss=0.45):
         return []
     before = set(bpy.data.objects)
     bpy.ops.import_scene.gltf(filepath=gp)
-    objs = [o for o in set(bpy.data.objects) - before if o.type == "MESH"]
-    # Add real subsurface translucency to leaf/needle materials so sunlight glows through canopies!
+    all_objs = [o for o in set(bpy.data.objects) - before if o.type == "MESH"]
+    # Poly Haven glTF bundles LOD0+LOD1+LOD2+LOD3+variants stacked together (5x RAM blowup!).
+    # Keep ONLY ONE crisp LOD (prefer LOD2/LOD1 for trees, else single '_a' variant) and drop duplicates!
+    names = sorted(o.name for o in all_objs)
+    keep = []
+    if any("_LOD" in o.name for o in all_objs):
+        for lod_tag in ("_LOD2", "_LOD1", "_LOD0"):
+            cands = [o for o in all_objs if lod_tag in o.name]
+            if cands:
+                # Pick first variant (e.g., _a) so trees never stack 3 trees inside 1 instance!
+                cands.sort(key=lambda o: o.name)
+                keep = [cands[0]]
+                break
+    else:
+        a_cands = [o for o in all_objs if o.name.endswith("_a") or o.name.endswith("_01")]
+        keep = [a_cands[0]] if a_cands else [sorted(all_objs, key=lambda o: o.name)[0]]
+    keep_set = set(keep)
+    for o in all_objs:
+        if o not in keep_set:
+            bpy.data.objects.remove(o, do_unlink=True)
+    objs = keep
     for ob in objs:
         ob.hide_render = True
         ob.hide_viewport = True
@@ -631,6 +650,7 @@ def _load_ph_model(bpy, cc0_dir: str, aid: str, foliage_sss=0.45):
                     bsdf.inputs["Subsurface Weight"].default_value = foliage_sss
                 if bsdf and "Roughness" in bsdf.inputs:
                     bsdf.inputs["Roughness"].default_value = 0.56
+    print(f"  [PH MODEL] {aid}: kept {[o.name for o in objs]} (dropped {len(all_objs)-len(objs)} extra LODs/variants, tris={sum(len(o.data.polygons) for o in objs)})", flush=True)
     return objs
 
 
@@ -668,6 +688,7 @@ def scatter_kingdom_flora(bpy, ts: TerrainSampler, cc0_dir: str):
     trees_tall = [(n, t, s) for n, t, s in trees_tall if t]
     saplings = [t for t in saplings if t]
     rocks = [t for t in rocks if t]
+    bpy.ops.outliner.orphans_purge(do_local_ids=True, do_linked_ids=True, do_recursive=True)
     print(f"[FLORA] loaded tall={len(trees_tall)} sap={len(saplings)} fern={bool(ferns)} shrub={bool(shrubs)} grass={bool(grass)} rocks={len(rocks)}", flush=True)
 
     def excluded(x, zg):
