@@ -201,13 +201,18 @@ func _build_environment() -> void:
 	env.sdfgi_enabled = true
 	env.sdfgi_use_occlusion = true
 	env.sdfgi_read_sky_light = true
-	env.sdfgi_bounce_feedback = 0.65
+	env.sdfgi_bounce_feedback = 0.78
+	env.sdfgi_energy = 1.2
 	env.sdfgi_cascades = 4
 	env.ssao_enabled = true
-	env.ssao_radius = 1.4
-	env.ssao_intensity = 1.75
+	env.ssao_radius = 1.5
+	env.ssao_intensity = 1.85
 	env.ssil_enabled = true
+	env.ssil_intensity = 1.35
 	env.ssr_enabled = true
+	env.ssr_max_steps = 128
+	env.ssr_fade_in = 0.08
+	env.ssr_depth_tolerance = 0.25
 	env.volumetric_fog_enabled = true
 	env.volumetric_fog_anisotropy = 0.64
 	env.volumetric_fog_length = 260.0
@@ -262,8 +267,8 @@ func _build_reflection_probes() -> void:
 		rp.size = p[2] as Vector3
 		rp.update_mode = ReflectionProbe.UPDATE_ONCE
 		rp.box_projection = true
-		rp.enable_shadows = false
-		rp.intensity = 1.05
+		rp.enable_shadows = true
+		rp.intensity = 1.15
 		add_child(rp)
 
 

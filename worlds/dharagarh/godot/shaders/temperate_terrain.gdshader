@@ -1,10 +1,10 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx, cull_back;
 
-// Dharagarh V2.1 — Cool Temperate Mountain Terrain
-// Implements: Noise displacement detail, PBR weathering, Crevice AO, Strata cliffs, Rain wetness & Aerial haze
+// Dharagarh V2.3 — Cool Temperate Mountain Terrain (True Triplanar PBR + View-Space Normals)
+// Fixes vertical cliff UV stretching and view-space normal lighting error!
 uniform float u_rain_wetness = 0.25;
-uniform vec3 u_mist_col : source_color = vec3(0.44, 0.54, 0.65);
+uniform vec3 u_mist_col : source_color = vec3(0.42, 0.54, 0.68);
 uniform float u_time = 0.0;
 uniform float u_disp_amp = 0.18;
 
@@ -22,67 +22,80 @@ float vnoise(vec2 p) {
 	vec2 i = floor(p);
 	vec2 f = fract(p);
 	f = f * f * (3.0 - 2.0 * f);
-	float a = hash21(i);
-	float b = hash21(i + vec2(1.0, 0.0));
-	float c = hash21(i + vec2(0.0, 1.0));
-	float d = hash21(i + vec2(1.0, 1.0));
-	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+	return mix(
+		mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x),
+		mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x),
+		f.y
+	);
+}
+
+float fbm(vec2 p) {
+	return 0.52 * vnoise(p) + 0.30 * vnoise(p * 2.13) + 0.18 * vnoise(p * 4.6);
+}
+
+// World-space triplanar heightfield so steep cliffs & flat meadows BOTH have crisp rock/soil relief!
+float tri_height(vec3 wp, vec3 wn) {
+	vec3 blend = pow(abs(wn), vec3(4.0));
+	blend /= max(blend.x + blend.y + blend.z, 1e-4);
+	float hx = fbm(vec2(wp.z * 0.18, wp.y * 0.42));
+	float hy = fbm(wp.xz * 0.22);
+	float hz = fbm(vec2(wp.x * 0.18, wp.y * 0.42));
+	return hx * blend.x + hy * blend.y + hz * blend.z;
 }
 
 void vertex() {
 	vec3 wp0 = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	// Subtle procedural noise micro-displacement along normal for natural organic rock/soil feel
 	float nd = vnoise(wp0.xz * 0.18) * 2.0 - 1.0;
-	VERTEX += NORMAL * nd * u_disp_amp * 0.35;
+	VERTEX += NORMAL * nd * u_disp_amp * 0.32;
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wnrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	vcol = COLOR.rgb;
 }
 
 void fragment() {
-	float n1 = vnoise(wpos.xz * 0.14);
-	float n2 = vnoise(wpos.xz * 0.68);
-	float n3 = vnoise(wpos.xy * 0.28 + wpos.z * 0.22);
-	float micro = 0.80 + 0.24 * n1 + 0.14 * n2;
+	vec3 n_w = normalize(wnrm);
+	float h0 = tri_height(wpos, n_w);
+	float n_macro = fbm(wpos.xz * 0.07);
+	float n_micro = fbm(wpos.xz * 0.65);
 
-	// Sedimentary rock strata weathering on steep cliffs
-	float cliff = smoothstep(0.68, 0.30, wnrm.y);
-	float strata = 0.5 + 0.5 * sin(wpos.y * 0.58 + n1 * 3.4 + sin(wpos.x * 0.02 + wpos.z * 0.018) * 2.6);
-	vec3 col = vcol * micro;
-	col = mix(col, col * (0.72 + 0.42 * strata), cliff * 0.88);
+	// True triplanar rock strata on steep cliffs (zero stretching!)
+	float cliff = smoothstep(0.72, 0.32, n_w.y);
+	float strata = 0.5 + 0.5 * sin(wpos.y * 0.68 + h0 * 3.8 + sin(wpos.x * 0.025 + wpos.z * 0.02) * 2.8);
+	vec3 rock_col = mix(vec3(0.18, 0.17, 0.15), vec3(0.38, 0.34, 0.28), strata * 0.72 + h0 * 0.28);
+	vec3 grass_col = mix(vcol * 0.85, vec3(0.14, 0.29, 0.10), n_macro * 0.62) * (0.76 + 0.42 * n_micro);
+	vec3 col = mix(grass_col, rock_col, cliff * 0.92);
 
-	// Weathering: velvet moss on upward cool humid ledges + damp darkening near river gorge waterline
-	float moss = smoothstep(0.58, 0.90, wnrm.y) * smoothstep(0.25, 0.82, n1) * (1.0 - smoothstep(340.0, 430.0, wpos.y));
-	col = mix(col, vec3(0.13, 0.28, 0.09) * micro, moss * 0.48);
-	float waterline = 1.0 - smoothstep(186.0, 204.0, wpos.y);
-	col *= mix(1.0, 0.62, waterline * (0.4 + 0.6 * cliff));
+	// Cool humid moss caps on upward ledges & wet waterline darkening
+	float moss = smoothstep(0.60, 0.90, n_w.y) * smoothstep(0.32, 0.78, n_macro) * (1.0 - smoothstep(345.0, 430.0, wpos.y));
+	col = mix(col, vec3(0.12, 0.27, 0.09) * (0.8 + 0.36 * n_micro), moss * 0.45);
+	float waterline = 1.0 - smoothstep(186.0, 206.0, wpos.y);
+	col *= mix(1.0, 0.54, waterline * (0.45 + 0.55 * cliff));
 
-	// Crevice / micro Ambient Occlusion
-	float ao = clamp(0.62 + 0.38 * n2 - cliff * (1.0 - strata) * 0.22, 0.35, 1.0);
-
-	// Dynamic rain wetness response
+	// Dynamic rain wetness + flat puddle mirror reflections
 	float wet = clamp(u_rain_wetness, 0.0, 1.0);
-	col *= mix(1.0, 0.66, wet * (0.45 + 0.55 * cliff));
+	float puddle = smoothstep(0.66, 0.82, n_macro) * smoothstep(0.88, 0.97, n_w.y) * wet;
+	col *= mix(1.0, 0.62, max(wet * (0.45 + 0.55 * cliff), puddle * 0.7));
 
-	// Cool blue-slate valley aerial perspective (matches global volumetric haze)
+	// Subtle world-space finite-difference normal map rotated properly into VIEW SPACE!
+	float eps = 0.28;
+	float hx = tri_height(wpos + vec3(eps, 0.0, 0.0), n_w);
+	float hy = tri_height(wpos + vec3(0.0, eps, 0.0), n_w);
+	float hz = tri_height(wpos + vec3(0.0, 0.0, eps), n_w);
+	vec3 grad = vec3(h0 - hx, h0 - hy, h0 - hz) * (1.25 + cliff * 1.65);
+	vec3 n_pert_ws = normalize(n_w + grad * (1.0 - puddle * 0.92));
+
+	// Crevice Ambient Occlusion
+	float ao = clamp(0.55 + 0.45 * h0 - cliff * (1.0 - strata) * 0.25, 0.30, 1.0);
+
+	// Cool blue-slate valley aerial perspective
 	float dist = length(wpos - CAMERA_POSITION_WS);
-	float aerial = smoothstep(190.0, 980.0, dist);
-	col = mix(col, u_mist_col, clamp(aerial * 0.55, 0.0, 0.60));
-
-	// Finite-difference procedural Normal Map (crisp cliff cracks & soil relief!)
-	float h0 = n1 * 0.65 + n2 * 0.35;
-	float hx = vnoise((wpos.xz + vec2(0.45, 0.0)) * 0.14) * 0.65 + vnoise((wpos.xz + vec2(0.45, 0.0)) * 0.68) * 0.35;
-	float hz = vnoise((wpos.xz + vec2(0.0, 0.45)) * 0.14) * 0.65 + vnoise((wpos.xz + vec2(0.0, 0.45)) * 0.68) * 0.35;
-	vec3 nmap = vec3((h0 - hx) * (1.2 + cliff * 1.4), 0.0, (h0 - hz) * (1.2 + cliff * 1.4));
-	NORMAL = normalize(NORMAL + nmap);
-
-	// Spatially varying Roughness Map (glossy rain puddles on flat ground vs matte velvet moss!)
-	float puddle = smoothstep(0.68, 0.84, n1) * smoothstep(0.86, 0.96, wnrm.y) * wet;
-	col = mix(col, col * 0.58, puddle * 0.72);
+	float aerial = smoothstep(200.0, 1050.0, dist);
+	col = mix(col, u_mist_col, clamp(aerial * 0.52, 0.0, 0.56));
 
 	ALBEDO = col;
 	AO = ao;
-	ROUGHNESS = clamp(mix(mix(mix(0.92, 0.70, cliff), 0.20, max(wet * 0.82, waterline * 0.65)), 0.05, puddle), 0.05, 1.0);
-	SPECULAR = mix(0.24, 0.92, max(max(wet, waterline * 0.7), puddle));
+	ROUGHNESS = clamp(mix(mix(mix(0.92, 0.66, cliff), 0.18, max(wet * 0.85, waterline * 0.72)), 0.03, puddle), 0.03, 1.0);
+	SPECULAR = mix(0.28, 0.85, max(max(wet, waterline * 0.75), puddle));
 	METALLIC = 0.0;
+	NORMAL = normalize((VIEW_MATRIX * vec4(n_pert_ws, 0.0)).xyz);
 }
