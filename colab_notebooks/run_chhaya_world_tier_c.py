@@ -82,13 +82,17 @@ def main():
     for shot in ("aerial", "fortress", "bridge", "temple"):
         out_png = f"{PLATE_DIR}/dharagarh_v2_{shot}_1080p.png"
         log(f"Rendering Cycles plate: {shot} ...")
-        rc = subprocess.run([
+        cmd = [
             BLENDER_BIN, "--background", "--python", plate_py, "--",
             "--world", world_dir,
             "--out", out_png,
             "--w", "1920", "--h", "1080", "--samples", "48",
             "--shot", shot,
-        ], check=False).returncode
+        ]
+        tb_dir = f"{WORKDIR}/tier_b_glbs"
+        if os.path.isdir(tb_dir) and any(f.endswith(".glb") for f in os.listdir(tb_dir)):
+            cmd += ["--tierb", tb_dir]
+        rc = subprocess.run(cmd, check=False).returncode
         if rc == 0 and os.path.exists(out_png):
             log(f"PLATE OK: {out_png} ({os.path.getsize(out_png) / 1048576:.2f} MB)")
         else:

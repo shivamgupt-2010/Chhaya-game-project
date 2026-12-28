@@ -504,14 +504,15 @@ def build_all():
     # Heavy rock abutments locked deep into canyon walls
     for sx in (-1, 1):
         add_box(m, 1, 16.0, pier_h, 18.0, sx * 54.0, foot_y + pier_h * 0.5, 0)
-    # Smooth 13-voussoir twin stone arches with raised keystones
+    # Smooth 13-voussoir twin stone arches with raised keystones (recessed Z=13.5 to eliminate pier Z-fighting!)
     for cx in (-14.0, 14.0):
         for k in range(13):
             a = math.pi * k / 12
             vx = cx - math.cos(a) * 12.2
             vy = deck_y - 16.0 + math.sin(a) * 12.8
             is_key = (k == 6)
-            add_box(m, 2 if (k % 2 == 0 or is_key) else 0, 3.8 if is_key else 3.2, 3.4 if is_key else 2.5, 14.6 if is_key else 14.0, vx, vy, 0)
+            vz_w = 14.55 if is_key else (14.28 if k % 2 == 0 else 13.55)
+            add_box(m, 2 if (k % 2 == 0 or is_key) else 0, 3.8 if is_key else 3.2, 3.4 if is_key else 2.5, vz_w, vx, vy, 0)
     save("stone_bridge", m)
 
     # 11. Village Riverside Crossing Bridge (grounded cutwaters + lanterns)
