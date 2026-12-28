@@ -78,54 +78,54 @@ def _wire_terrain_pbr(bpy, obj):
     # Base grass/moss color mixed with vertex colors (if present)
     grass_mix = nt.nodes.new("ShaderNodeMix")
     grass_mix.data_type = "RGBA"
-    grass_mix.inputs["A"].default_value = (0.075, 0.175, 0.052, 1.0)
-    grass_mix.inputs["B"].default_value = (0.165, 0.275, 0.078, 1.0)
-    nt.links.new(noi_macro.outputs["Fac"], grass_mix.inputs["Factor"])
+    grass_mix.inputs[6].default_value = (0.075, 0.175, 0.052, 1.0)
+    grass_mix.inputs[7].default_value = (0.165, 0.275, 0.078, 1.0)
+    nt.links.new(noi_macro.outputs["Fac"], grass_mix.inputs[0])
 
     if ca_name:
         vc = nt.nodes.new("ShaderNodeVertexColor")
         vc.layer_name = ca_name
         vc_blend = nt.nodes.new("ShaderNodeMix")
         vc_blend.data_type = "RGBA"
-        vc_blend.inputs["Factor"].default_value = 0.55
-        nt.links.new(vc.outputs["Color"], vc_blend.inputs["A"])
-        nt.links.new(grass_mix.outputs["Result"], vc_blend.inputs["B"])
-        grass_out = vc_blend.outputs["Result"]
+        vc_blend.inputs[0].default_value = 0.55
+        nt.links.new(vc.outputs["Color"], vc_blend.inputs[6])
+        nt.links.new(grass_mix.outputs[2], vc_blend.inputs[7])
+        grass_out = vc_blend.outputs[2]
     else:
-        grass_out = grass_mix.outputs["Result"]
+        grass_out = grass_mix.outputs[2]
 
     # Steep cliff stratified slate & warm sandstone rock
     rock_mix = nt.nodes.new("ShaderNodeMix")
     rock_mix.data_type = "RGBA"
-    rock_mix.inputs["A"].default_value = (0.13, 0.125, 0.115, 1.0)
-    rock_mix.inputs["B"].default_value = (0.31, 0.265, 0.215, 1.0)
-    nt.links.new(wave.outputs["Fac"], rock_mix.inputs["Factor"])
+    rock_mix.inputs[6].default_value = (0.13, 0.125, 0.115, 1.0)
+    rock_mix.inputs[7].default_value = (0.31, 0.265, 0.215, 1.0)
+    nt.links.new(wave.outputs["Fac"], rock_mix.inputs[0])
 
     # Slope mask (steep faces -> cliff rock; flat -> lush grass/moss)
     slope_map = nt.nodes.new("ShaderNodeMapRange")
-    slope_map.use_clamp = True
+    slope_map.clamp = True
     slope_map.inputs["From Min"].default_value = 0.52
     slope_map.inputs["From Max"].default_value = 0.80
     nt.links.new(sep_n.outputs["Z"], slope_map.inputs["Value"])
 
     surf_mix = nt.nodes.new("ShaderNodeMix")
     surf_mix.data_type = "RGBA"
-    nt.links.new(slope_map.outputs["Result"], surf_mix.inputs["Factor"])
-    nt.links.new(rock_mix.outputs["Result"], surf_mix.inputs["A"])
-    nt.links.new(grass_out, surf_mix.inputs["B"])
+    nt.links.new(slope_map.outputs["Result"], surf_mix.inputs[0])
+    nt.links.new(rock_mix.outputs[2], surf_mix.inputs[6])
+    nt.links.new(grass_out, surf_mix.inputs[7])
 
     # Wet riverbed / shoreline darkening below Z = 204m (for refraction clarity!)
     wet_map = nt.nodes.new("ShaderNodeMapRange")
-    wet_map.use_clamp = True
+    wet_map.clamp = True
     wet_map.inputs["From Min"].default_value = 186.0
     wet_map.inputs["From Max"].default_value = 204.0
     nt.links.new(sep_p.outputs["Z"], wet_map.inputs["Value"])
 
     wet_col = nt.nodes.new("ShaderNodeMix")
     wet_col.data_type = "RGBA"
-    wet_col.inputs["A"].default_value = (0.20, 0.18, 0.14, 1.0)  # sunlit damp pebble bed!
-    nt.links.new(wet_map.outputs["Result"], wet_col.inputs["Factor"])
-    nt.links.new(surf_mix.outputs["Result"], wet_col.inputs["B"])
+    wet_col.inputs[6].default_value = (0.20, 0.18, 0.14, 1.0)  # sunlit damp pebble bed!
+    nt.links.new(wet_map.outputs["Result"], wet_col.inputs[0])
+    nt.links.new(surf_mix.outputs[2], wet_col.inputs[7])
 
     # Cycles AO crevice darkening
     ao = nt.nodes.new("ShaderNodeAmbientOcclusion")
@@ -134,14 +134,14 @@ def _wire_terrain_pbr(bpy, obj):
     ao_mix = nt.nodes.new("ShaderNodeMix")
     ao_mix.data_type = "RGBA"
     ao_mix.blend_type = "MULTIPLY"
-    ao_mix.inputs["Factor"].default_value = 0.55
-    nt.links.new(wet_col.outputs["Result"], ao_mix.inputs["A"])
-    nt.links.new(ao.outputs["Color"], ao_mix.inputs["B"])
-    nt.links.new(ao_mix.outputs["Result"], bsdf.inputs["Base Color"])
+    ao_mix.inputs[0].default_value = 0.55
+    nt.links.new(wet_col.outputs[2], ao_mix.inputs[6])
+    nt.links.new(ao.outputs["Color"], ao_mix.inputs[7])
+    nt.links.new(ao_mix.outputs[2], bsdf.inputs["Base Color"])
 
     # Spatially varying Roughness (damp glossy rock near water vs matte alpine grass)
     r_map = nt.nodes.new("ShaderNodeMapRange")
-    r_map.use_clamp = True
+    r_map.clamp = True
     r_map.inputs["From Min"].default_value = 0.0
     r_map.inputs["From Max"].default_value = 1.0
     r_map.inputs["To Min"].default_value = 0.28
@@ -219,7 +219,7 @@ def _wire_arch_pbr(bpy, obj):
 
         # Velvety green moss growing on upward-facing stone ledges
         moss_mask = nt.nodes.new("ShaderNodeMapRange")
-        moss_mask.use_clamp = True
+        moss_mask.clamp = True
         moss_mask.inputs["From Min"].default_value = 0.55
         moss_mask.inputs["From Max"].default_value = 0.90
         nt.links.new(sep_n.outputs["Z"], moss_mask.inputs["Value"])
@@ -231,9 +231,9 @@ def _wire_arch_pbr(bpy, obj):
 
         stone_moss = nt.nodes.new("ShaderNodeMix")
         stone_moss.data_type = "RGBA"
-        stone_moss.inputs["B"].default_value = (0.11, 0.23, 0.08, 1.0)
-        nt.links.new(moss_mod.outputs["Value"], stone_moss.inputs["Factor"])
-        nt.links.new(brick.outputs["Color"], stone_moss.inputs["A"])
+        stone_moss.inputs[7].default_value = (0.11, 0.23, 0.08, 1.0)
+        nt.links.new(moss_mod.outputs["Value"], stone_moss.inputs[0])
+        nt.links.new(brick.outputs["Color"], stone_moss.inputs[6])
 
         # Cycles Ambient Occlusion crevice darkening
         ao = nt.nodes.new("ShaderNodeAmbientOcclusion")
@@ -242,14 +242,14 @@ def _wire_arch_pbr(bpy, obj):
         ao_mix = nt.nodes.new("ShaderNodeMix")
         ao_mix.data_type = "RGBA"
         ao_mix.blend_type = "MULTIPLY"
-        ao_mix.inputs["Factor"].default_value = 0.72
-        nt.links.new(stone_moss.outputs["Result"], ao_mix.inputs["A"])
-        nt.links.new(ao.outputs["Color"], ao_mix.inputs["B"])
-        nt.links.new(ao_mix.outputs["Result"], bc_in)
+        ao_mix.inputs[0].default_value = 0.72
+        nt.links.new(stone_moss.outputs[2], ao_mix.inputs[6])
+        nt.links.new(ao.outputs["Color"], ao_mix.inputs[7])
+        nt.links.new(ao_mix.outputs[2], bc_in)
 
         # Roughness variation (damp glossy stone vs matte moss)
         r_mix = nt.nodes.new("ShaderNodeMapRange")
-        r_mix.use_clamp = True
+        r_mix.clamp = True
         r_mix.inputs["To Min"].default_value = 0.42
         r_mix.inputs["To Max"].default_value = 0.88
         nt.links.new(noi.outputs["Fac"], r_mix.inputs["Value"])
