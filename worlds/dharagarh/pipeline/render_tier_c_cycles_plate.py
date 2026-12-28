@@ -66,14 +66,28 @@ def _wire_terrain_pbr(bpy, obj):
     noi_micro.inputs["Roughness"].default_value = 0.72
     nt.links.new(geom.outputs["Position"], noi_micro.inputs["Vector"])
 
-    # Horizontal sedimentary rock strata along world Z (Blender Z-up)
+    # Organic multi-scale Himalayan granite & sandstone cliffs (NO repetitive zebra wave stripes!)
     wave = nt.nodes.new("ShaderNodeTexWave")
     wave.wave_type = "BANDS"
     wave.bands_direction = "Z"
-    wave.inputs["Scale"].default_value = 0.14
-    wave.inputs["Distortion"].default_value = 5.5
-    wave.inputs["Detail"].default_value = 6.0
+    wave.inputs["Scale"].default_value = 0.055
+    wave.inputs["Distortion"].default_value = 11.5
+    wave.inputs["Detail"].default_value = 8.0
+    wave.inputs["Detail Roughness"].default_value = 0.68
     nt.links.new(geom.outputs["Position"], wave.inputs["Vector"])
+
+    noi_rock = nt.nodes.new("ShaderNodeTexNoise")
+    noi_rock.inputs["Scale"].default_value = 0.095
+    noi_rock.inputs["Detail"].default_value = 10.0
+    noi_rock.inputs["Roughness"].default_value = 0.70
+    noi_rock.inputs["Distortion"].default_value = 0.45
+    nt.links.new(geom.outputs["Position"], noi_rock.inputs["Vector"])
+
+    rock_fac = nt.nodes.new("ShaderNodeMath")
+    rock_fac.operation = "MULTIPLY_ADD"
+    rock_fac.inputs[1].default_value = 0.28
+    nt.links.new(wave.outputs["Fac"], rock_fac.inputs[0])
+    nt.links.new(noi_rock.outputs["Fac"], rock_fac.inputs[2])
 
     # Base grass/moss color mixed with vertex colors (if present)
     grass_mix = nt.nodes.new("ShaderNodeMix")
@@ -94,12 +108,12 @@ def _wire_terrain_pbr(bpy, obj):
     else:
         grass_out = grass_mix.outputs[2]
 
-    # Steep cliff stratified slate & warm sandstone rock
+    # Steep cliff weathered slate, granite & warm sandstone
     rock_mix = nt.nodes.new("ShaderNodeMix")
     rock_mix.data_type = "RGBA"
-    rock_mix.inputs[6].default_value = (0.13, 0.125, 0.115, 1.0)
-    rock_mix.inputs[7].default_value = (0.31, 0.265, 0.215, 1.0)
-    nt.links.new(wave.outputs["Fac"], rock_mix.inputs[0])
+    rock_mix.inputs[6].default_value = (0.14, 0.135, 0.125, 1.0)
+    rock_mix.inputs[7].default_value = (0.29, 0.255, 0.215, 1.0)
+    nt.links.new(rock_fac.outputs["Value"], rock_mix.inputs[0])
 
     # Slope mask (steep faces -> cliff rock; flat -> lush grass/moss)
     slope_map = nt.nodes.new("ShaderNodeMapRange")
@@ -151,14 +165,14 @@ def _wire_terrain_pbr(bpy, obj):
     if "Specular IOR Level" in bsdf.inputs:
         bsdf.inputs["Specular IOR Level"].default_value = 0.42
 
-    # Crisp layered rock & soil bump
+    # Crisp organic granite & soil bump
     bump_h = nt.nodes.new("ShaderNodeMath")
     bump_h.operation = "MULTIPLY_ADD"
-    bump_h.inputs[1].default_value = 0.55
+    bump_h.inputs[1].default_value = 0.65
     nt.links.new(noi_micro.outputs["Fac"], bump_h.inputs[0])
-    nt.links.new(wave.outputs["Fac"], bump_h.inputs[2])
+    nt.links.new(noi_rock.outputs["Fac"], bump_h.inputs[2])
     bump = nt.nodes.new("ShaderNodeBump")
-    bump.inputs["Strength"].default_value = 0.52
+    bump.inputs["Strength"].default_value = 0.58
     bump.inputs["Distance"].default_value = 0.35
     nt.links.new(bump_h.outputs["Value"], bump.inputs["Height"])
     nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
@@ -198,18 +212,28 @@ def _wire_arch_pbr(bpy, obj):
         sep_n = nt.nodes.new("ShaderNodeSeparateXYZ")
         nt.links.new(geom.outputs["Normal"], sep_n.inputs["Vector"])
 
-        # Box-mapped procedural ashlar brick texture in world meters
+        # Horizontal world-space coursed ashlar brick mapping (U = X+Y, V = Z so courses run HORIZONTALLY!)
+        sep_p = nt.nodes.new("ShaderNodeSeparateXYZ")
+        nt.links.new(geom.outputs["Position"], sep_p.inputs["Vector"])
+        add_xy = nt.nodes.new("ShaderNodeMath")
+        add_xy.operation = "ADD"
+        nt.links.new(sep_p.outputs["X"], add_xy.inputs[0])
+        nt.links.new(sep_p.outputs["Y"], add_xy.inputs[1])
+        comb_uv = nt.nodes.new("ShaderNodeCombineXYZ")
+        nt.links.new(add_xy.outputs["Value"], comb_uv.inputs["X"])
+        nt.links.new(sep_p.outputs["Z"], comb_uv.inputs["Y"])
+
         brick = nt.nodes.new("ShaderNodeTexBrick")
         brick.offset = 0.5
-        brick.inputs["Scale"].default_value = 0.72
-        brick.inputs["Mortar Size"].default_value = 0.032
+        brick.inputs["Scale"].default_value = 0.65
+        brick.inputs["Mortar Size"].default_value = 0.028
         brick.inputs["Mortar Smooth"].default_value = 0.25
-        brick.inputs["Brick Width"].default_value = 0.88
+        brick.inputs["Brick Width"].default_value = 0.95
         brick.inputs["Row Height"].default_value = 0.42
-        brick.inputs["Color1"].default_value = (base_rgba[0] * 0.82, base_rgba[1] * 0.80, base_rgba[2] * 0.76, 1.0)
+        brick.inputs["Color1"].default_value = (base_rgba[0] * 0.80, base_rgba[1] * 0.78, base_rgba[2] * 0.74, 1.0)
         brick.inputs["Color2"].default_value = (min(base_rgba[0] * 1.12, 1.0), min(base_rgba[1] * 1.08, 1.0), min(base_rgba[2] * 1.02, 1.0), 1.0)
         brick.inputs["Mortar"].default_value = (base_rgba[0] * 0.30, base_rgba[1] * 0.29, base_rgba[2] * 0.26, 1.0)
-        nt.links.new(geom.outputs["Position"], brick.inputs["Vector"])
+        nt.links.new(comb_uv.outputs["Vector"], brick.inputs["Vector"])
 
         # Subtle rain-streak weathering noise
         noi = nt.nodes.new("ShaderNodeTexNoise")
@@ -440,8 +464,8 @@ def main():
     sky.sky_type = "NISHITA"
     sky.sun_disc = True
     if args.shot == "bridge":
-        sky.sun_elevation = math.radians(42.0)
-        sky.sun_rotation = math.radians(176.0)  # shoots directly down the north-south gorge onto river water!
+        sky.sun_elevation = math.radians(60.0)
+        sky.sun_rotation = math.radians(178.0)  # sunlight penetrates straight into the deep canyon river!
     elif args.shot == "lake":
         sky.sun_elevation = math.radians(24.0)
         sky.sun_rotation = math.radians(118.0)  # raking sunlight across Shivkund Lake for peak reflection + refraction!
@@ -563,7 +587,7 @@ def main():
     shots = {
         "aerial":   ((-280, -540, 560), (40, 80, 230), 28.0, 620.0, 5.6),
         "fortress": ((68, -158, 316),   (0, 42, 286),  32.0, 195.0, 4.0),
-        "bridge":   ((210, -108, 224),  (205, 18, 212), 28.0, 130.0, 4.0),
+        "bridge":   ((208, -84, 212),   (205, 18, 212), 26.0, 110.0, 4.5),
         "temple":   ((152, 286, 396),   (85, 360, 376), 35.0, 105.0, 3.2),
         "lake":     ((-342, 286, 362),  (-265, 420, 336), 28.0, 155.0, 5.0),
     }
