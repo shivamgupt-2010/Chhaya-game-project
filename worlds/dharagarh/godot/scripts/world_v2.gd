@@ -434,7 +434,6 @@ func _build_tier_b_hero_props() -> void:
 		["layered_cliff_buttress", 268.0, -412.0, 28.0, -0.35],
 		["layered_cliff_buttress", 184.0, -28.0, 22.0, 1.45],
 		["layered_cliff_buttress", 228.0, -14.0, 22.0, -1.65],
-		["arched_stone_bridge", 295.0, 212.0, 18.0, 0.0],
 	]
 	var cache: Dictionary = {}
 	for it in placements:
