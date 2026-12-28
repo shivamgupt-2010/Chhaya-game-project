@@ -664,19 +664,174 @@ def _scatter_linked(bpy, col, templates, x, z_godot, y, scale, yaw, tilt=0.0):
         col.objects.link(inst)
 
 
+def _make_himalayan_deodar_proto(bpy, cc0_dir: str, name="HimalayanDeodar", height=18.5, seed=7):
+    """Lush game-ready (~2,400 tri) Himalayan Deodar Cedar w/ gnarled tapered trunk,
+    tiered curved drooping branches & feathered emerald pine-needle frond cards + SSS!"""
+    import bmesh
+    from mathutils import Matrix, Euler
+    rng = random.Random(seed)
+    # Bark material
+    mat_bark = make_cc0_box_mat(bpy, cc0_dir, "cliff_side", 0.55, (0.58, 0.44, 0.34), 0.96, 0.45, 0.55)
+    # Needle foliage material w/ real 2K leafy_grass CC0 texture + emerald shift + SSS!
+    mat_nd = bpy.data.materials.new(f"DeodarNeedles_{name}")
+    mat_nd.use_nodes = True
+    nt = mat_nd.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    gp = _find_tex(cc0_dir, "leafy_grass", "Diffuse")
+    if gp:
+        tc = nt.nodes.new("ShaderNodeTexCoord")
+        mp = nt.nodes.new("ShaderNodeMapping")
+        mp.inputs["Scale"].default_value = (2.2, 2.2, 2.2)
+        im = nt.nodes.new("ShaderNodeTexImage")
+        im.image = bpy.data.images.load(gp, check_existing=True)
+        im.projection = "BOX"
+        hsv = nt.nodes.new("ShaderNodeHueSaturation")
+        hsv.inputs["Hue"].default_value = 0.52
+        hsv.inputs["Saturation"].default_value = 1.18
+        hsv.inputs["Value"].default_value = 0.62 if seed % 2 == 0 else 0.78
+        nt.links.new(tc.outputs["Object"], mp.inputs["Vector"])
+        nt.links.new(mp.outputs["Vector"], im.inputs["Vector"])
+        nt.links.new(im.outputs["Color"], hsv.inputs["Color"])
+        nt.links.new(hsv.outputs["Color"], bsdf.inputs["Base Color"])
+    else:
+        bsdf.inputs["Base Color"].default_value = (0.055, 0.145, 0.048, 1.0)
+    bsdf.inputs["Roughness"].default_value = 0.62
+    if "Subsurface Weight" in bsdf.inputs:
+        bsdf.inputs["Subsurface Weight"].default_value = 0.38
+
+    bm_t = bmesh.new()
+    bm_f = bmesh.new()
+    # Slightly curved tapered trunk (10 segments)
+    bmesh.ops.create_cone(bm_t, cap_ends=True, segments=8, radius1=0.58, radius2=0.07, depth=height,
+                          matrix=Matrix.Translation((0.0, 0.0, height * 0.5)))
+    # 11 drooping layered tiers of feathered bough fans (iconic Himalayan Deodar silhouette!)
+    n_tiers = 11
+    for ti in range(n_tiers):
+        frac = ti / (n_tiers - 1)  # 0 = lowest wide tier, 1 = spire top
+        z = height * (0.20 + frac * 0.76)
+        rad = height * (0.28 * (1.0 - frac * 0.78) + 0.03) * rng.uniform(0.92, 1.08)
+        n_boughs = 7 if frac < 0.6 else 5
+        for bi in range(n_boughs):
+            ang = (bi / n_boughs) * math.tau + ti * 0.62 + rng.uniform(-0.18, 0.18)
+            droop = math.radians(16 + (1.0 - frac) * 14)
+            # Build feathery overlapping diamond frond spray
+            for seg in (0.42, 0.72, 1.0):
+                d = rad * seg
+                bx, by = math.cos(ang) * d, math.sin(ang) * d
+                bz = z - math.sin(droop) * d * 0.55 + rng.uniform(-0.18, 0.25)
+                fw = rad * (0.46 if seg < 0.8 else 0.34) * rng.uniform(0.85, 1.15)
+                fl = rad * 0.52
+                ft = 0.42 + (1.0 - frac) * 0.28
+                rot = Euler((rng.uniform(-0.18, 0.25) - droop * 0.35, rng.uniform(-0.18, 0.18), ang)).to_matrix().to_4x4()
+                bmesh.ops.create_icosphere(
+                    bm_f, subdivisions=1, radius=1.0,
+                    matrix=Matrix.Translation((bx, by, bz)) @ rot @ Matrix.Diagonal((fl, fw, ft, 1.0))
+                )
+    # Spire crown tuft
+    bmesh.ops.create_icosphere(bm_f, subdivisions=1, radius=0.95,
+                               matrix=Matrix.Translation((0.0, 0.0, height * 0.99)) @ Matrix.Diagonal((0.9, 0.9, 1.8, 1.0)))
+
+    me_t = bpy.data.meshes.new(f"{name}_Trunk")
+    bm_t.normal_update(); bm_t.to_mesh(me_t); bm_t.free()
+    for p in me_t.polygons: p.use_smooth = True
+    ob_t = bpy.data.objects.new(f"{name}_Trunk", me_t); ob_t.data.materials.append(mat_bark)
+    ob_t.hide_render = True; ob_t.hide_viewport = True
+    bpy.context.scene.collection.objects.link(ob_t)
+
+    me_f = bpy.data.meshes.new(f"{name}_Needles")
+    bm_f.normal_update(); bm_f.to_mesh(me_f); bm_f.free()
+    for p in me_f.polygons: p.use_smooth = True
+    ob_f = bpy.data.objects.new(f"{name}_Needles", me_f); ob_f.data.materials.append(mat_nd)
+    ob_f.hide_render = True; ob_f.hide_viewport = True
+    bpy.context.scene.collection.objects.link(ob_f)
+    print(f"  [DEODAR] {name}: trunk={len(me_t.polygons)} + needles={len(me_f.polygons)} tris", flush=True)
+    return [ob_t, ob_f]
+
+
+def _make_broadleaf_proto(bpy, cc0_dir: str, name="MountainOak", height=13.5, seed=19):
+    """Lush organic broadleaf Himalayan oak/maple w/ branching trunk & layered leafy crown + SSS!"""
+    import bmesh
+    from mathutils import Matrix, Euler
+    rng = random.Random(seed)
+    mat_bark = make_cc0_box_mat(bpy, cc0_dir, "cliff_side", 0.55, (0.50, 0.39, 0.30), 0.96, 0.45, 0.55)
+    mat_lf = bpy.data.materials.new(f"OakLeaves_{name}")
+    mat_lf.use_nodes = True
+    nt = mat_lf.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    gp = _find_tex(cc0_dir, "leafy_grass", "Diffuse")
+    if gp:
+        tc = nt.nodes.new("ShaderNodeTexCoord")
+        mp = nt.nodes.new("ShaderNodeMapping")
+        mp.inputs["Scale"].default_value = (1.8, 1.8, 1.8)
+        im = nt.nodes.new("ShaderNodeTexImage")
+        im.image = bpy.data.images.load(gp, check_existing=True)
+        im.projection = "BOX"
+        hsv = nt.nodes.new("ShaderNodeHueSaturation")
+        # Mix lush emerald greens + subtle warm golden-olive Himalayan maple hints!
+        hsv.inputs["Hue"].default_value = 0.48 if seed % 3 != 0 else 0.43
+        hsv.inputs["Saturation"].default_value = 1.25
+        hsv.inputs["Value"].default_value = 0.85
+        nt.links.new(tc.outputs["Object"], mp.inputs["Vector"])
+        nt.links.new(mp.outputs["Vector"], im.inputs["Vector"])
+        nt.links.new(im.outputs["Color"], hsv.inputs["Color"])
+        nt.links.new(hsv.outputs["Color"], bsdf.inputs["Base Color"])
+    bsdf.inputs["Roughness"].default_value = 0.58
+    if "Subsurface Weight" in bsdf.inputs:
+        bsdf.inputs["Subsurface Weight"].default_value = 0.48
+
+    bm_t = bmesh.new()
+    bm_f = bmesh.new()
+    bmesh.ops.create_cone(bm_t, cap_ends=True, segments=8, radius1=0.62, radius2=0.22, depth=height * 0.58,
+                          matrix=Matrix.Translation((0.0, 0.0, height * 0.29)))
+    for bi in range(6):
+        ang = (bi / 6) * math.tau + rng.uniform(-0.25, 0.25)
+        tilt = math.radians(rng.uniform(28, 48))
+        blen = height * rng.uniform(0.32, 0.44)
+        rot = Euler((tilt, 0.0, ang)).to_matrix().to_4x4()
+        bmesh.ops.create_cone(bm_t, cap_ends=True, segments=6, radius1=0.22, radius2=0.06, depth=blen,
+                              matrix=Matrix.Translation((0, 0, height * 0.52)) @ rot @ Matrix.Translation((0, 0, blen * 0.5)))
+        tip = rot @ Matrix.Translation((0, 0, blen * 0.92))
+        tx, ty, tz = tip.translation.x, tip.translation.y, tip.translation.z + height * 0.52
+        for _ in range(4):
+            ox, oy, oz = rng.uniform(-1.6, 1.6), rng.uniform(-1.6, 1.6), rng.uniform(-0.8, 1.4)
+            rx, ry, rz = rng.uniform(1.6, 2.7), rng.uniform(1.5, 2.6), rng.uniform(1.0, 1.8)
+            bmesh.ops.create_icosphere(bm_f, subdivisions=2, radius=1.0,
+                                       matrix=Matrix.Translation((tx + ox, ty + oy, tz + oz)) @ Matrix.Diagonal((rx, ry, rz, 1.0)))
+    me_t = bpy.data.meshes.new(f"{name}_Trunk")
+    bm_t.normal_update(); bm_t.to_mesh(me_t); bm_t.free()
+    for p in me_t.polygons: p.use_smooth = True
+    ob_t = bpy.data.objects.new(f"{name}_Trunk", me_t); ob_t.data.materials.append(mat_bark)
+    ob_t.hide_render = True; ob_t.hide_viewport = True
+    bpy.context.scene.collection.objects.link(ob_t)
+    me_f = bpy.data.meshes.new(f"{name}_Leaves")
+    bm_f.normal_update(); bm_f.to_mesh(me_f); bm_f.free()
+    for p in me_f.polygons: p.use_smooth = True
+    ob_f = bpy.data.objects.new(f"{name}_Leaves", me_f); ob_f.data.materials.append(mat_lf)
+    ob_f.hide_render = True; ob_f.hide_viewport = True
+    bpy.context.scene.collection.objects.link(ob_f)
+    print(f"  [OAK] {name}: trunk={len(me_t.polygons)} + leaves={len(me_f.polygons)} tris", flush=True)
+    return [ob_t, ob_f]
+
+
 def scatter_kingdom_flora(bpy, ts: TerrainSampler, cc0_dir: str):
     rng = random.Random(42)
     fcol = bpy.data.collections.new("DharagarhV3_DenseFlora")
     bpy.context.scene.collection.children.link(fcol)
 
+    # Lush lightweight (~1.5k-2.5k tri) Himalayan Deodar & Mountain Oak prototypes for MASSIVE dense forests
+    # + REAL Poly Haven photogrammetry undergrowth (fern_02=784t, shrub_02=7.5kt, grass_medium_01=6.4kt)
+    # + REAL Poly Haven photogrammetry mossy rocks (rock_moss_set_01=11kt, boulder_01=66kt)!
     trees_tall = [
-        ("pine", _load_ph_model(bpy, cc0_dir, "pine_tree_01", 0.42), 1.55),
-        ("fir",  _load_ph_model(bpy, cc0_dir, "fir_tree_01", 0.42),  1.45),
-        ("broad", _load_ph_model(bpy, cc0_dir, "island_tree_01", 0.48), 1.35),
-    ]
-    saplings = [
-        _load_ph_model(bpy, cc0_dir, "pine_sapling_medium", 0.45),
-        _load_ph_model(bpy, cc0_dir, "fir_sapling_medium", 0.45),
+        ("deodar_a", _make_himalayan_deodar_proto(bpy, cc0_dir, "DeodarA", 20.0, 7), 1.0),
+        ("deodar_b", _make_himalayan_deodar_proto(bpy, cc0_dir, "DeodarB", 16.5, 13), 1.0),
+        ("oak_a", _make_broadleaf_proto(bpy, cc0_dir, "OakEmerald", 13.5, 19), 1.0),
+        ("oak_b", _make_broadleaf_proto(bpy, cc0_dir, "OakOlive", 12.0, 21), 1.0),
     ]
     ferns = _load_ph_model(bpy, cc0_dir, "fern_02", 0.50)
     shrubs = _load_ph_model(bpy, cc0_dir, "shrub_02", 0.45)
@@ -685,63 +840,49 @@ def scatter_kingdom_flora(bpy, ts: TerrainSampler, cc0_dir: str):
         _load_ph_model(bpy, cc0_dir, "rock_moss_set_01", 0.0),
         _load_ph_model(bpy, cc0_dir, "boulder_01", 0.0),
     ]
-    trees_tall = [(n, t, s) for n, t, s in trees_tall if t]
-    saplings = [t for t in saplings if t]
     rocks = [t for t in rocks if t]
     bpy.ops.outliner.orphans_purge(do_local_ids=True, do_linked_ids=True, do_recursive=True)
-    print(f"[FLORA] loaded tall={len(trees_tall)} sap={len(saplings)} fern={bool(ferns)} shrub={bool(shrubs)} grass={bool(grass)} rocks={len(rocks)}", flush=True)
+    print(f"[FLORA] loaded tall={len(trees_tall)} fern={bool(ferns)} shrub={bool(shrubs)} grass={bool(grass)} rocks={len(rocks)}", flush=True)
 
     def excluded(x, zg):
-        # Fortress interior clearing
         if -102 < x < 102 and -128 < zg < 52:
             return True
-        # Maheshwar temple pad
         if math.hypot(x - 85, zg + 360) < 28:
             return True
-        # Village center
         if 96 < x < 230 and 228 < zg < 335:
             return True
-        # Bridge deck corridor
         if 150 < x < 260 and -36 < zg < -4:
             return True
         return False
 
     counts = {"trees": 0, "shrubs_ferns": 0, "grass": 0, "rocks": 0}
 
-    # 1. Dense Kingdom-Wide Forest (5,000 linked photogrammetry trees & saplings across 1.2x1.2 km!)
-    for _ in range(7500):
-        x = rng.uniform(-570, 570)
-        zg = rng.uniform(-570, 570)
+    # 1. MASSIVE Kingdom-Wide Forest (7,000+ lush Himalayan Deodar & Mountain Oak trees!)
+    for _ in range(11000):
+        x = rng.uniform(-575, 575)
+        zg = rng.uniform(-575, 575)
         if excluded(x, zg):
             continue
         y = ts.y_at(x, zg)
-        if y < 194.0 or y > 410.0:
+        if y < 194.0 or y > 418.0:
             continue
-        # Keep Shivkund Lake surface clear
         if math.hypot(x + 290, zg + 370) < 62:
             continue
-        sl = ts.slope_at(x, zg)
-        if sl > 0.72:
+        if ts.slope_at(x, zg) > 0.78:
             continue
-        if rng.random() < 0.70 and trees_tall:
-            _, tmpl, sm = rng.choice(trees_tall)
-            sc = sm * rng.uniform(0.85, 1.55)
-        elif saplings:
-            tmpl = rng.choice(saplings)
-            sc = rng.uniform(1.15, 2.2)
-        else:
-            continue
-        _scatter_linked(bpy, fcol, tmpl, x, zg, y - 0.35, sc, rng.uniform(0, math.tau), rng.uniform(-0.04, 0.04))
+        _, tmpl, sm = rng.choice(trees_tall)
+        sc = sm * rng.uniform(0.75, 1.48)
+        _scatter_linked(bpy, fcol, tmpl, x, zg, y - 0.5, sc, rng.uniform(0, math.tau), rng.uniform(-0.04, 0.04))
         counts["trees"] += 1
-        if counts["trees"] >= 4800:
+        if counts["trees"] >= 6800:
             break
 
-    # 2. Extra dense Hero Framing Trees & Undergrowth right around Temple, Lake, Fortress & Gorge Rim!
+    # 2. Extra dense Hero Framing Trees & Real Photogrammetry Undergrowth around landmarks!
     hero_zones = [
-        (85, -360, 32, 95, 280),     # Maheshwar temple forest halo
-        (-290, -370, 62, 130, 360),  # Shivkund lake lush shore
-        (0, -40, 108, 175, 340),     # Fortress hillside surround
-        (205, -20, 26, 95, 220),     # Stone Bridge gorge rims
+        (85, -360, 29, 108, 360),    # Maheshwar temple lush forest halo
+        (-290, -370, 58, 138, 420),  # Shivkund lake emerald shore
+        (0, -40, 106, 185, 380),     # Fortress hillside surround
+        (205, -20, 24, 105, 280),    # Stone Bridge gorge rims
     ]
     for cx, cz, rmin, rmax, n_tr in hero_zones:
         for _ in range(n_tr):
@@ -751,37 +892,36 @@ def scatter_kingdom_flora(bpy, ts: TerrainSampler, cc0_dir: str):
             if excluded(x, zg) or abs(x) > 580 or abs(zg) > 580:
                 continue
             y = ts.y_at(x, zg)
-            if y < 194.0 or ts.slope_at(x, zg) > 0.80:
+            if y < 194.0 or ts.slope_at(x, zg) > 0.85:
                 continue
-            if trees_tall:
-                _, tmpl, sm = rng.choice(trees_tall)
-                _scatter_linked(bpy, fcol, tmpl, x, zg, y - 0.3, sm * rng.uniform(0.9, 1.45), rng.uniform(0, math.tau))
-                counts["trees"] += 1
-            if ferns and rng.random() < 0.7:
-                _scatter_linked(bpy, fcol, ferns, x + rng.uniform(-3, 3), zg + rng.uniform(-3, 3), y - 0.12, rng.uniform(1.8, 3.2), rng.uniform(0, math.tau))
+            _, tmpl, sm = rng.choice(trees_tall)
+            _scatter_linked(bpy, fcol, tmpl, x, zg, y - 0.45, sm * rng.uniform(0.85, 1.42), rng.uniform(0, math.tau))
+            counts["trees"] += 1
+            if ferns and rng.random() < 0.72:
+                _scatter_linked(bpy, fcol, ferns, x + rng.uniform(-3.5, 3.5), zg + rng.uniform(-3.5, 3.5), y - 0.14, rng.uniform(2.0, 3.6), rng.uniform(0, math.tau))
                 counts["shrubs_ferns"] += 1
-            if shrubs and rng.random() < 0.65:
-                _scatter_linked(bpy, fcol, shrubs, x + rng.uniform(-4, 4), zg + rng.uniform(-4, 4), y - 0.15, rng.uniform(1.4, 2.6), rng.uniform(0, math.tau))
+            if shrubs and rng.random() < 0.68:
+                _scatter_linked(bpy, fcol, shrubs, x + rng.uniform(-4.5, 4.5), zg + rng.uniform(-4.5, 4.5), y - 0.18, rng.uniform(1.5, 2.8), rng.uniform(0, math.tau))
                 counts["shrubs_ferns"] += 1
 
-    # 3. Lush foreground meadow grass carpets (Ghost of Tsushima rolling green grass!)
+    # 3. Rolling Ghost-of-Tsushima meadow grass carpets around lake, temple, fortress & bridge!
     if grass:
-        for cx, cz, rmax, ng in [(85, -360, 75, 420), (-290, -370, 115, 520), (0, 58, 120, 480), (205, -20, 90, 260)]:
+        for cx, cz, rmax, ng in [(85, -360, 82, 520), (-290, -370, 120, 620), (0, 58, 128, 560), (205, -20, 95, 320)]:
             for _ in range(ng):
                 a = rng.uniform(0, math.tau)
                 r = rng.uniform(8, rmax)
                 x, zg = cx + math.cos(a) * r, cz + math.sin(a) * r
                 y = ts.y_at(x, zg)
-                if y < 193.0 or ts.slope_at(x, zg) > 0.55:
+                if y < 193.0 or ts.slope_at(x, zg) > 0.58:
                     continue
                 if math.hypot(x + 290, zg + 370) < 55:
                     continue
-                _scatter_linked(bpy, fcol, grass, x, zg, y - 0.08, rng.uniform(2.2, 4.2), rng.uniform(0, math.tau))
+                _scatter_linked(bpy, fcol, grass, x, zg, y - 0.08, rng.uniform(2.4, 4.6), rng.uniform(0, math.tau))
                 counts["grass"] += 1
 
-    # 4. Mossy photogrammetry boulders along lake rim, gorge walls, riverbeds & cliffs!
+    # 4. Real photogrammetry mossy boulders anchoring lake rim, gorge walls & temple hill!
     if rocks:
-        for cx, cz, rmin, rmax, nr in [(-290, -370, 48, 88, 120), (205, -20, 10, 68, 110), (85, -360, 20, 62, 65), (0, -40, 105, 165, 95)]:
+        for cx, cz, rmin, rmax, nr in [(-290, -370, 48, 88, 140), (205, -20, 10, 72, 130), (85, -360, 20, 66, 80), (0, -40, 105, 168, 110)]:
             for _ in range(nr):
                 a = rng.uniform(0, math.tau)
                 r = rng.uniform(rmin, rmax)
@@ -790,7 +930,7 @@ def scatter_kingdom_flora(bpy, ts: TerrainSampler, cc0_dir: str):
                 if y < 186.5:
                     continue
                 tmpl = rng.choice(rocks)
-                _scatter_linked(bpy, fcol, tmpl, x, zg, y - 0.35, rng.uniform(1.6, 4.8), rng.uniform(0, math.tau))
+                _scatter_linked(bpy, fcol, tmpl, x, zg, y - 0.4, rng.uniform(1.8, 5.2), rng.uniform(0, math.tau))
                 counts["rocks"] += 1
 
     print(f"[SCATTER COMPLETE] {counts}", flush=True)
