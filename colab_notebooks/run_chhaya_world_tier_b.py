@@ -109,97 +109,6 @@ def main():
         if "trust_remote_code" not in src and "custom_pipeline=" in src:
             open(mv_file, "w").write(src.replace("custom_pipeline=", "trust_remote_code=True, custom_pipeline="))
 
-    import torch, trimesh, pymeshlab, huggingface_hub
-    from PIL import Image
-    import diffusers
-    for cls_name in ("DiffusionPipeline", "StableDiffusionPipeline", "StableDiffusionImg2ImgPipeline", "AutoPipelineForImage2Image"):
-        cls = getattr(diffusers, cls_name, None)
-        if cls and hasattr(cls, "from_pretrained"):
-            orig = cls.from_pretrained.__func__
-            def make_wrap(f):
-                @classmethod
-                def wrap(c, *a, **kw):
-                    kw.setdefault("trust_remote_code", True)
-                    return f(c, *a, **kw)
-                return wrap
-            cls.from_pretrained = make_wrap(orig)
-
-    # Stage 1: Generate 4 isolated refs (skip SDXL load completely if all refs already exist!)
-    need_refs = [a for a in ASSETS if not os.path.exists(f"{REF_DIR}/{a[0]}.png")]
-    if need_refs:
-        from diffusers.pipelines.stable_diffusion_xl.pipeline_stable_diffusion_xl import StableDiffusionXLPipeline
-        pipe = StableDiffusionXLPipeline.from_pretrained(
-            "Lykon/dreamshaper-xl-v2-turbo", torch_dtype=torch.float16, variant="fp16"
-        ).to("cuda:0")
-        for slug, _, prompt in need_refs:
-            rp = f"{REF_DIR}/{slug}.png"
-            img = pipe(
-                prompt=prompt,
-                negative_prompt="cropped, shadows, floor, sky, clouds, forest background, blurry, cartoon, text, watermark, frame",
-                width=1024, height=1024, num_inference_steps=12, guidance_scale=2.0,
-                generator=torch.Generator("cuda:0").manual_seed(42),
-            ).images[0]
-            img.save(rp)
-            log(f"REF OK: {slug}")
-        del pipe; gc.collect(); torch.cuda.empty_cache()
-    else:
-        log("SKIP Stage 1: all 4 refs already cached!")
-
-    # Stage 2a: Pre-remove backgrounds on all 4 refs and free rembg/ONNX RAM before loading 6.5 GB DiT!
-    from hy3dgen.rembg import BackgroundRemover
-    rgba_dir = f"{WORKDIR}/tier_b_rgba"
-    os.makedirs(rgba_dir, exist_ok=True)
-    need_rgba = [slug for slug, _, _ in ASSETS if not os.path.exists(f"{rgba_dir}/{slug}.png")]
-    if need_rgba:
-        rembg = BackgroundRemover()
-        for slug in need_rgba:
-            rp = f"{REF_DIR}/{slug}.png"
-            if os.path.exists(rp):
-                rembg(Image.open(rp).convert("RGBA")).save(f"{rgba_dir}/{slug}.png")
-                log(f"RGBA OK: {slug}")
-        del rembg; gc.collect(); torch.cuda.empty_cache()
-
-    # Stage 2b: Sculpt + Decimate (.obj -> .glb) w/ low-RAM settings safe for 12.7 GB Colab free tier!
-    from hy3dgen.shapegen import Hunyuan3DDiTFlowMatchingPipeline, FloaterRemover, DegenerateFaceRemover
-    need_sculpt = [a for a in ASSETS if not os.path.exists(f"{DEC_DIR}/{a[0]}_dec.glb")]
-    if need_sculpt:
-        shape_pipe = Hunyuan3DDiTFlowMatchingPipeline.from_pretrained(
-            "tencent/Hunyuan3D-2", subfolder="hunyuan3d-dit-v2-0", variant="fp16", device="cuda:0"
-        )
-        for slug, tris, _ in need_sculpt:
-            dec_p = f"{DEC_DIR}/{slug}_dec.glb"
-            try:
-                img = Image.open(f"{rgba_dir}/{slug}.png").convert("RGBA")
-                mesh = shape_pipe(
-                    image=img, num_inference_steps=32, octree_resolution=256, num_chunks=8000,
-                    generator=torch.manual_seed(42), output_type="trimesh"
-                )[0]
-                mesh = DegenerateFaceRemover()(FloaterRemover()(mesh))
-                raw_p = f"{WORKDIR}/{slug}_raw.glb"
-                mesh.export(raw_p)
-                tmp_obj = dec_p.replace(".glb", ".obj")
-                ms = pymeshlab.MeshSet()
-                ms.load_new_mesh(raw_p)
-                if ms.current_mesh().face_number() > tris:
-                    ms.meshing_decimation_quadric_edge_collapse(targetfacenum=tris, preservenormal=True, preserveboundary=True)
-                ms.save_current_mesh(tmp_obj)
-                trimesh.load(tmp_obj, force="mesh").export(dec_p)
-                os.remove(raw_p); os.remove(tmp_obj)
-                log(f"SCULPT OK: {slug} ({os.path.getsize(dec_p)/1048576:.2f} MB)")
-                gc.collect(); torch.cuda.empty_cache()
-            except Exception as e:
-                log(f"SCULPT FAIL {slug}: {e}\n{traceback.format_exc()[-400:]}")
-        del shape_pipe; gc.collect(); torch.cuda.empty_cache()
-        package()
-
-    # Stage 3: Native 2K PBR Paint — split into isolated subprocesses (Pass 3a delight + Pass 3b paint)
-    # and patch hunyuanpaint/unet/modules.py to mmap the 3.5GB fp16 safetensors instead of 7GB fp32 .bin!
-    model_path = huggingface_hub.snapshot_download(
-        "tencent/Hunyuan3D-2",
-        allow_patterns=["hunyuan3d-delight-v2-0/*", "hunyuan3d-paint-v2-0-turbo/*"],
-    )
-    slugs = [s for s, _, _ in ASSETS]
-
     def _run_sub(label: str, code: str) -> int:
         sp = f"{WORKDIR}/{label}.py"
         with open(sp, "w") as f:
@@ -213,6 +122,110 @@ def main():
         rc = p.wait()
         log(f"END {label} rc={rc}")
         return rc
+
+    # Keep parent process pure stdlib (~30 MB RAM) — run every heavy stage in an isolated subprocess
+    # so PyTorch/ONNX/glibc arenas NEVER accumulate across stages on 12.7 GB Colab free tier!
+    slugs = [s for s, _, _ in ASSETS]
+    rgba_dir = f"{WORKDIR}/tier_b_rgba"
+    os.makedirs(rgba_dir, exist_ok=True)
+
+    # Stage 1: Generate 4 isolated refs (isolated subprocess)
+    need_refs = [a for a in ASSETS if not os.path.exists(f"{REF_DIR}/{a[0]}.png")]
+    if need_refs:
+        stage1_code = f"""
+import os, torch
+from diffusers.pipelines.stable_diffusion_xl.pipeline_stable_diffusion_xl import StableDiffusionXLPipeline
+pipe = StableDiffusionXLPipeline.from_pretrained(
+    'Lykon/dreamshaper-xl-v2-turbo', torch_dtype=torch.float16, variant='fp16', low_cpu_mem_usage=True
+).to('cuda:0')
+for slug, _, prompt in {need_refs!r}:
+    rp = f'{REF_DIR}/{{slug}}.png'
+    img = pipe(
+        prompt=prompt,
+        negative_prompt='cropped, shadows, floor, sky, clouds, forest background, blurry, cartoon, text, watermark, frame',
+        width=1024, height=1024, num_inference_steps=12, guidance_scale=2.0,
+        generator=torch.Generator('cuda:0').manual_seed(42),
+    ).images[0]
+    img.save(rp)
+    print('REF OK:', slug, flush=True)
+"""
+        _run_sub("stage1_refs", stage1_code)
+    else:
+        log("SKIP Stage 1: all 4 refs already cached!")
+
+    # Stage 2a: Background removal (isolated subprocess so ONNX Runtime arenas are 100% freed!)
+    need_rgba = [s for s in slugs if not os.path.exists(f"{rgba_dir}/{s}.png")]
+    if need_rgba:
+        stage2a_code = f"""
+import os, sys, types
+from PIL import Image
+sys.path.insert(0, {HY_DIR!r})
+fake = types.ModuleType('transformers.masking_utils')
+fake.create_causal_mask = lambda *a, **k: None
+sys.modules.setdefault('transformers.masking_utils', fake)
+from hy3dgen.rembg import BackgroundRemover
+rembg = BackgroundRemover()
+for slug in {need_rgba!r}:
+    rp = f'{REF_DIR}/{{slug}}.png'
+    if os.path.exists(rp):
+        rembg(Image.open(rp).convert('RGBA')).save(f'{rgba_dir}/{{slug}}.png')
+        print('RGBA OK:', slug, flush=True)
+"""
+        _run_sub("stage2a_rembg", stage2a_code)
+    else:
+        log("SKIP Stage 2a: all 4 RGBA refs already cached!")
+
+    # Stage 2b: Sculpt + Decimate (isolated subprocess with fresh 11+ GB free RAM!)
+    need_sculpt = [a for a in ASSETS if not os.path.exists(f"{DEC_DIR}/{a[0]}_dec.glb")]
+    if need_sculpt:
+        stage2b_code = f"""
+import gc, os, sys, traceback, types, torch, trimesh, pymeshlab
+from PIL import Image
+sys.path.insert(0, {HY_DIR!r})
+fake = types.ModuleType('transformers.masking_utils')
+fake.create_causal_mask = lambda *a, **k: None
+sys.modules.setdefault('transformers.masking_utils', fake)
+from hy3dgen.shapegen import Hunyuan3DDiTFlowMatchingPipeline, FloaterRemover, DegenerateFaceRemover
+shape_pipe = Hunyuan3DDiTFlowMatchingPipeline.from_pretrained(
+    'tencent/Hunyuan3D-2', subfolder='hunyuan3d-dit-v2-0', variant='fp16', device='cuda:0'
+)
+for slug, tris, _ in {need_sculpt!r}:
+    dec_p = f'{DEC_DIR}/{{slug}}_dec.glb'
+    try:
+        img = Image.open(f'{rgba_dir}/{{slug}}.png').convert('RGBA')
+        mesh = shape_pipe(
+            image=img, num_inference_steps=32, octree_resolution=256, num_chunks=8000,
+            generator=torch.manual_seed(42), output_type='trimesh'
+        )[0]
+        mesh = DegenerateFaceRemover()(FloaterRemover()(mesh))
+        raw_p = f'{WORKDIR}/{{slug}}_raw.glb'
+        mesh.export(raw_p)
+        tmp_obj = dec_p.replace('.glb', '.obj')
+        ms = pymeshlab.MeshSet()
+        ms.load_new_mesh(raw_p)
+        if ms.current_mesh().face_number() > tris:
+            ms.meshing_decimation_quadric_edge_collapse(targetfacenum=tris, preservenormal=True, preserveboundary=True)
+        ms.save_current_mesh(tmp_obj)
+        trimesh.load(tmp_obj, force='mesh').export(dec_p)
+        os.remove(raw_p); os.remove(tmp_obj)
+        print(f'SCULPT OK: {{slug}} ({{os.path.getsize(dec_p)/1048576:.2f}} MB)', flush=True)
+        gc.collect(); torch.cuda.empty_cache()
+    except Exception as e:
+        print(f'SCULPT FAIL {{slug}}: {{e}}', flush=True)
+        traceback.print_exc()
+"""
+        _run_sub("stage2b_sculpt", stage2b_code)
+        package()
+    else:
+        log("SKIP Stage 2b: all 4 sculpts already cached!")
+
+    # Stage 3: Native 2K PBR Paint — split into isolated subprocesses (Pass 3a delight + Pass 3b paint)
+    # and patch hunyuanpaint/unet/modules.py to mmap the 3.5GB fp16 safetensors instead of 7GB fp32 .bin!
+    import huggingface_hub
+    model_path = huggingface_hub.snapshot_download(
+        "tencent/Hunyuan3D-2",
+        allow_patterns=["hunyuan3d-delight-v2-0/*", "hunyuan3d-paint-v2-0-turbo/*"],
+    )
 
     if any(not os.path.exists(f"{DEL_DIR}/{s}.png") for s in slugs):
         pass3a = f"""
