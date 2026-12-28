@@ -293,11 +293,17 @@ for s in {slugs!r}:
             if os.path.exists(mp_file):
                 src = open(mp_file).read()
                 if "safetensors.torch" not in src and "unet_ckpt = torch.load(unet_ckpt_path" in src:
-                    open(mp_file, "w").write(src.replace(
+                    src = src.replace(
                         "unet_ckpt = torch.load(unet_ckpt_path, map_location='cpu', weights_only=True)",
                         patch_snip,
-                    ))
-                    log(f"PATCHED safetensors loader in: {mp_file}")
+                    )
+                if "unet.load_state_dict(unet_ckpt, strict=True)" in src:
+                    src = src.replace(
+                        "unet.load_state_dict(unet_ckpt, strict=True)",
+                        "unet.load_state_dict(unet_ckpt, strict=False)",
+                    )
+                open(mp_file, "w").write(src)
+                log(f"PATCHED safetensors (strict=False) loader in: {mp_file}")
 
         pass3b = f"""
 import gc, os, sys, traceback, types, torch, trimesh
