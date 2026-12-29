@@ -561,64 +561,135 @@ def build_maheshwar_temple_v3(bpy, mat_wall, mat_trim, mat_slate, origin=(85.0, 
 
 
 def build_fortress_v3(bpy, mat_wall, mat_trim, mat_slate, mat_cobble, origin=(0.0, 40.0, 277.8)):
-    """Upgraded Dharagarh Fortress with round conical-roof bastion turrets, battered walls & arched keep."""
+    """Bridge-grade Dharagarh Fortress V3.2: curved arched gateway vault w/ radial beveled voussoirs,
+    battered stone walls, crisp crenellations, corbeled round bastion turrets, pillared Keep &
+    double-tier Himalayan hipped slate roofs w/ ridge finials!"""
     import bmesh
     from mathutils import Matrix
     col = bpy.data.collections.new("FortressV3")
     bpy.context.scene.collection.children.link(col)
 
-    bm_w = bmesh.new()
     # Courtyard mossy cobblestone floor
     bm_fl = bmesh.new()
     _add_box(bm_fl, 0, 0, 0.25, 188.0, 168.0, 0.6)
     _bevel_and_assign(bpy, bm_fl, "Fort_CourtyardCobble", mat_cobble, smooth=False, bev_w=0.0, col=col)
 
-    # Outer curtain walls (south gate gap)
+    # Outer curtain walls + battered base plinth skirts + deep gatehouse towers
+    bm_w = bmesh.new()
     _add_box(bm_w, 0, 84, 7.5, 192, 6.5, 16.0)
     _add_box(bm_w, -94, 0, 7.5, 6.5, 172, 16.0)
     _add_box(bm_w, 94, 0, 7.5, 6.5, 172, 16.0)
     _add_box(bm_w, -54, -84, 7.5, 84, 6.5, 16.0)
     _add_box(bm_w, 54, -84, 7.5, 84, 6.5, 16.0)
-    # Gatehouse flanking towers & arch header
-    _add_box(bm_w, -13, -86, 10.5, 12, 14, 22.0)
-    _add_box(bm_w, 13, -86, 10.5, 12, 14, 22.0)
-    _add_box(bm_w, 0, -86, 16.5, 16, 12, 8.5)
-    # Grand Royal Archive Keep inside courtyard
-    _add_box(bm_w, 0, 32, 9.0, 48, 30, 18.0)
-    # Flanking Barracks & Armory + recessed arch pilasters & cornice bands for rich architectural depth
-    _add_box(bm_w, -62, -16, 6.5, 28, 46, 13.0)
-    _add_box(bm_w, 62, -16, 6.5, 28, 46, 13.0)
-    for x in range(-80, 81, 16):
+    # Battered foundation skirt along front wall
+    _add_box(bm_w, -54, -84, 1.4, 86, 8.8, 3.2)
+    _add_box(bm_w, 54, -84, 1.4, 86, 8.8, 3.2)
+    # Flanking Gatehouse Barbican Towers
+    _add_box(bm_w, -13.5, -86, 11.2, 11.5, 15.0, 23.0)
+    _add_box(bm_w, 13.5, -86, 11.2, 11.5, 15.0, 23.0)
+    # Smooth 20-segment curved vaulted gateway arch spandrel (matches stone_bridge_v3!)
+    arch_r, spring_z, top_z, hy = 7.8, 8.0, 20.6, 6.6
+    for k in range(20):
+        a0 = math.pi * k / 20
+        a1 = math.pi * (k + 1) / 20
+        x0, z0 = -math.cos(a0) * arch_r, spring_z + math.sin(a0) * (arch_r * 0.92)
+        x1, z1 = -math.cos(a1) * arch_r, spring_z + math.sin(a1) * (arch_r * 0.92)
+        v = [
+            bm_w.verts.new((x0, -86 - hy, z0)), bm_w.verts.new((x1, -86 - hy, z1)),
+            bm_w.verts.new((x1, -86 - hy, top_z)), bm_w.verts.new((x0, -86 - hy, top_z)),
+            bm_w.verts.new((x0, -86 + hy, z0)), bm_w.verts.new((x1, -86 + hy, z1)),
+            bm_w.verts.new((x1, -86 + hy, top_z)), bm_w.verts.new((x0, -86 + hy, top_z)),
+        ]
+        bm_w.faces.new((v[0], v[1], v[2], v[3]))
+        bm_w.faces.new((v[7], v[6], v[5], v[4]))
+        bm_w.faces.new((v[0], v[4], v[5], v[1]))
+        bm_w.faces.new((v[3], v[2], v[6], v[7]))
+        bm_w.faces.new((v[0], v[3], v[7], v[4]))
+        bm_w.faces.new((v[1], v[5], v[6], v[2]))
+    bmesh.ops.remove_doubles(bm_w, verts=bm_w.verts, dist=0.05)
+
+    # Grand Royal Archive Keep + flanking Barracks & Armory bodies
+    _add_box(bm_w, 0, 32, 9.2, 50, 32, 18.4)
+    _add_box(bm_w, 0, 32, 22.8, 30, 18, 9.2)  # upper clerestory tier!
+    _add_box(bm_w, -62, -16, 6.8, 28, 46, 13.6)
+    _add_box(bm_w, 62, -16, 6.8, 28, 46, 13.6)
+    _bevel_and_assign(bpy, bm_w, "Fort_CurtainWallsKeep", mat_wall, smooth=False, bev_w=0.14, col=col)
+
+    # Radially beveled gatehouse voussoirs + projecting cornices + octagonal portico pillars + sharp crenellations!
+    bm_t = bmesh.new()
+    for k in range(15):
+        a = math.pi * (k + 0.5) / 15
+        is_key = (k == 7)
+        vx = -math.cos(a) * (arch_r + 0.7)
+        vz = spring_z + math.sin(a) * ((arch_r + 0.7) * 0.92)
+        ang = math.atan2(math.cos(a) * 0.92, math.sin(a))
+        mat_m = Matrix.Translation((vx, -86.0, vz)) @ Matrix.Rotation(ang, 4, "Y") @ Matrix.Diagonal((2.1 if is_key else 1.5, hy * 2 + (1.1 if is_key else 0.55), 2.7 if is_key else 1.9, 1.0))
+        bmesh.ops.create_cube(bm_t, size=1.0, matrix=mat_m)
+    # Wall pilasters + projecting cornice stringcourse
+    for x in range(-80, 81, 14):
         if abs(x) < 20:
             continue
-        _add_box(bm_w, x, -87.4, 7.2, 2.2, 1.4, 14.8)
-    _add_box(bm_w, 0, -87.2, 14.8, 192, 1.4, 1.1)
-    _add_box(bm_w, 0, 16.5, 16.8, 49.6, 1.6, 1.2)
-    for px in (-18, -9, 0, 9, 18):
-        _add_box(bm_w, px, 16.4, 8.2, 1.8, 1.8, 15.2)
-    _bevel_and_assign(bpy, bm_w, "Fort_CurtainWallsKeep", mat_wall, smooth=False, bev_w=0.22, col=col)
+        _add_box(bm_t, x, -87.4, 7.2, 2.2, 1.6, 15.0)
+    _add_box(bm_t, -54, -84, 15.0, 86, 8.2, 1.0)
+    _add_box(bm_t, 54, -84, 15.0, 86, 8.2, 1.0)
+    _add_box(bm_t, 0, -86, 20.8, 40.0, 16.0, 1.1)
+    # Sharp beveled merlons / crenellations along front wall & gatehouse
+    for x in range(-88, 89, 7):
+        if abs(x) < 19:
+            continue
+        _add_box(bm_t, x, -84, 16.6, 3.8, 6.4, 2.4)
+    for x in (-17, -10, 10, 17):
+        _add_box(bm_t, x, -92.5, 23.6, 2.8, 2.2, 2.2)
+    # Archive Keep carved octagonal portico colonnade + plinth & cornice
+    _add_box(bm_t, 0, 13.5, 1.4, 52.0, 11.0, 2.8)
+    _add_box(bm_t, 0, 32, 18.4, 53.0, 35.0, 1.2)
+    for px in (-20, -12, -4, 4, 12, 20):
+        bmesh.ops.create_cone(bm_t, cap_ends=True, segments=8, radius1=0.78, radius2=0.64, depth=14.0,
+                              matrix=Matrix.Translation((px, 11.2, 9.8)))
+        _add_box(bm_t, px, 11.2, 3.2, 2.1, 2.1, 0.9)
+        _add_box(bm_t, px, 11.2, 16.8, 2.3, 2.3, 0.8)
+    # Round corner bastion turrets with corbeled parapet rings!
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            tx, ty = sx * 94.0, sy * 84.0
+            bmesh.ops.create_cone(bm_t, cap_ends=True, segments=24, radius1=10.8, radius2=9.4, depth=24.0,
+                                  matrix=Matrix.Translation((tx, ty, 11.0)))
+            bmesh.ops.create_cone(bm_t, cap_ends=True, segments=24, radius1=10.2, radius2=11.0, depth=1.8,
+                                  matrix=Matrix.Translation((tx, ty, 22.8)))
+    _bevel_and_assign(bpy, bm_t, "Fort_BastionsTrim", mat_trim, smooth=False, bev_w=0.08, col=col)
 
-    # Round bastion corner turrets + conical Himalayan slate roofs!
-    bm_t = bmesh.new()
+    # Double-tier Himalayan overhanging slate roofs + conical bastion roofs + ridge finials!
     bm_r = bmesh.new()
     for sx in (-1, 1):
         for sy in (-1, 1):
             tx, ty = sx * 94.0, sy * 84.0
-            bmesh.ops.create_cone(bm_t, cap_ends=True, segments=20, radius1=10.5, radius2=9.2, depth=24.0,
-                                  matrix=Matrix.Translation((tx, ty, 11.0)))
-            bmesh.ops.create_cone(bm_r, cap_ends=True, segments=20, radius1=11.6, radius2=0.4, depth=9.5,
-                                  matrix=Matrix.Translation((tx, ty, 27.6)))
-    # Sloped slate roofs on Archive Keep, Barracks, Armory
-    for cx, cy, sx, sy, zt, h in [(0, 32, 52, 34, 18.2, 6.2), (-62, -16, 32, 50, 13.2, 5.2), (62, -16, 32, 50, 13.2, 5.2)]:
-        bmesh.ops.create_cone(bm_r, cap_ends=True, segments=4, radius1=max(sx, sy) * 0.72, radius2=max(sx, sy) * 0.14, depth=h,
+            bmesh.ops.create_cone(bm_r, cap_ends=True, segments=24, radius1=12.4, radius2=0.35, depth=10.5,
+                                  matrix=Matrix.Translation((tx, ty, 28.8)))
+            bmesh.ops.create_uvsphere(bm_r, u_segments=12, v_segments=8, radius=0.9,
+                                      matrix=Matrix.Translation((tx, ty, 34.4)))
+    for cx, cy, sx, sy, zt, h in [
+        (0, 32, 57, 40, 18.8, 4.8),   # Archive lower overhanging roof skirt
+        (0, 32, 36, 23, 27.4, 7.2),   # Archive upper hipped roof crown!
+        (-62, -16, 33, 52, 13.6, 5.8),
+        (62, -16, 33, 52, 13.6, 5.8),
+        (-13.5, -86, 14.5, 18.0, 22.8, 4.8),
+        (13.5, -86, 14.5, 18.0, 22.8, 4.8),
+    ]:
+        bmesh.ops.create_cone(bm_r, cap_ends=True, segments=4, radius1=max(sx, sy) * 0.72, radius2=max(sx, sy) * 0.16, depth=h,
                               matrix=Matrix.Translation((cx, cy, zt + h * 0.5)) @ Matrix.Rotation(math.pi * 0.25, 4, "Z") @ Matrix.Diagonal((sx / max(sx, sy), sy / max(sx, sy), 1.0, 1.0)))
-    # Chamfered crenellations along south wall
-    for x in range(-88, 89, 8):
-        if abs(x) < 18:
-            continue
-        _add_box(bm_t, x, -84, 16.5, 4.2, 6.8, 2.2)
-    _bevel_and_assign(bpy, bm_t, "Fort_BastionsTrim", mat_trim, smooth=True, bev_w=0.0, col=col)
-    _bevel_and_assign(bpy, bm_r, "Fort_SlateRoofs", mat_slate, smooth=False, bev_w=0.08, col=col)
+    _bevel_and_assign(bpy, bm_r, "Fort_SlateRoofs", mat_slate, smooth=False, bev_w=0.06, col=col)
+
+    # Glowing flanking gatehouse braziers (matches bridge!)
+    bm_f = bmesh.new()
+    mat_glow = bpy.data.materials.new("FortBrazierGlow")
+    mat_glow.use_nodes = True
+    bsdf = mat_glow.node_tree.nodes.get("Principled BSDF")
+    bsdf.inputs["Base Color"].default_value = (1.0, 0.65, 0.2, 1.0)
+    bsdf.inputs["Emission Color"].default_value = (1.0, 0.55, 0.14, 1.0)
+    bsdf.inputs["Emission Strength"].default_value = 9.0
+    for bx in (-9.6, 9.6):
+        bmesh.ops.create_icosphere(bm_f, subdivisions=2, radius=0.65, matrix=Matrix.Translation((bx, -94.5, 4.5)))
+    _bevel_and_assign(bpy, bm_f, "Fort_GateBraziers", mat_glow, smooth=True, bev_w=0.0, col=col)
 
     for ob in col.objects:
         ob.location = origin
@@ -1139,7 +1210,7 @@ def main():
     mat_trim = make_cc0_box_mat(bpy, args.cc0, "mossy_sandstone", 0.28, (1.05, 0.98, 0.88), 0.92, 0.45, 0.55)
     mat_fort = make_cc0_box_mat(bpy, args.cc0, "japanese_stone_wall", 0.22, (0.96, 0.94, 0.90), 0.95, 0.58, 0.64)
     mat_slate = make_cc0_box_mat(bpy, args.cc0, "roof_slates_03", 0.35, (0.76, 0.82, 0.84), 0.72, 0.48, 0.55)
-    mat_cobble = make_cc0_box_mat(bpy, args.cc0, "mossy_cobblestone", 0.32, (0.95, 1.0, 0.90), 0.86, 0.48, 0.58)
+    mat_cobble = make_cc0_box_mat(bpy, args.cc0, "mossy_cobblestone", 0.16, (0.86, 0.94, 0.80), 0.82, 0.68, 0.68)
     mat_water = make_optical_water_mat(bpy, is_fall=False)
     mat_fall = make_optical_water_mat(bpy, is_fall=True)
 
