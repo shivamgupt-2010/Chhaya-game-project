@@ -69,18 +69,19 @@ def cyl(m, mat, r0, r1, h, cx=0.0, cy0=0.0, cz=0.0, segs=12):
     for k in range(segs):
         a = k * 2
         b = ((k + 1) % segs) * 2
-        idx.append([a, b, a + 1])
-        idx.append([b, b + 1, a + 1])
+        # Outward CCW winding in right-handed Y-up (prevents dark inverted normals on bastions/pillars!)
+        idx.append([a, a + 1, b])
+        idx.append([b, a + 1, b + 1])
     if r1 > 0.01:
         tc = len(pos)
         pos.append([cx, cy0 + h, cz]); nrm.append([0, 1, 0]); uv.append([0.5, 0.5])
         for k in range(segs):
-            idx.append([k * 2 + 1, ((k + 1) % segs) * 2 + 1, tc])
+            idx.append([k * 2 + 1, tc, ((k + 1) % segs) * 2 + 1])
     if r0 > 0.01:
         bc = len(pos)
         pos.append([cx, cy0, cz]); nrm.append([0, -1, 0]); uv.append([0.5, 0.5])
         for k in range(segs):
-            idx.append([((k + 1) % segs) * 2, k * 2, bc])
+            idx.append([((k + 1) % segs) * 2, bc, k * 2])
     m.add(np.array(pos), np.array(nrm), np.array(uv), None, np.array(idx, dtype=np.int64), mat=mat)
 
 

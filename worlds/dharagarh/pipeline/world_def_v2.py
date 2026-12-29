@@ -79,7 +79,7 @@ NEW_LANDMARKS_V4 = {
     "24": {"name": "Cloud Ridge Signal Beacon",  "cx": 445.0,  "cz": -355.0, "w": 34.0, "d": 32.0, "elev": None,  "r_blend": 28.0, "kind": "beacon"},
     "25": {"name": "Khanda Crag Colonnade",      "cx": 498.0,  "cz": 85.0,   "w": 42.0, "d": 28.0, "elev": None,  "r_blend": 30.0, "kind": "colonnade"},
     "26": {"name": "Old Cedar Logging Camp",     "cx": -315.0, "cz": -145.0, "w": 44.0, "d": 36.0, "elev": None,  "r_blend": 30.0, "kind": "camp"},
-    "27": {"name": "Southern Great Gate",        "cx": 115.0,  "cz": 510.0,  "w": 46.0, "d": 26.0, "elev": None,  "r_blend": 32.0, "kind": "gate"},
+    "27": {"name": "Southern Great Gate",        "cx": 115.0,  "cz": 510.0,  "w": 58.0, "d": 36.0, "elev": None,  "r_blend": 38.0, "kind": "gate"},
     "28": {"name": "SW Cliffside Shrine",        "cx": -265.0, "cz": 430.0,  "w": 28.0, "d": 24.0, "elev": None,  "r_blend": 22.0, "kind": "shrine"},
     "29": {"name": "Yajna Ruined Aqueduct",      "cx": -125.0, "cz": 290.0,  "w": 64.0, "d": 14.0, "elev": None,  "r_blend": 0.0,  "kind": "aqueduct"},
 }
@@ -324,13 +324,13 @@ def build_heightfield(res=512):
     gorge_t = 1.0 - _smoothstep(w_main * 0.72, w_main * 4.8, d_main)
     channel_main = 1.0 - _smoothstep(w_main * 0.35, w_main * 1.15, d_main)
     bed_main = e_main - 2.6 * channel_main
-    crag_n = fbm(X * 0.022 + 5.7, Z * 0.022 - 3.1, octaves=4) * 14.0
-    ledge = np.sin(H * 0.24 + crag_n * 0.12) * 3.8 * (1.0 - channel_main) * np.clip(gorge_t * (1.0 - gorge_t) * 4.0, 0.0, 1.0)
-    shoulder_noise = crag_n * (1.0 - channel_main) * np.clip((d_main - w_main * 1.2) / (w_main * 1.8), 0.0, 1.0) * gorge_t
+    crag_n = fbm(X * 0.018 + 5.7, Z * 0.018 - 3.1, octaves=4) * 18.0
+    ledge = np.sin(H * 0.14 + crag_n * 0.25) * 0.9 * (1.0 - channel_main) * np.clip(gorge_t * (1.0 - gorge_t) * 4.0, 0.0, 1.0)
+    shoulder_noise = crag_n * (1.0 - channel_main) * np.clip((d_main - w_main * 1.1) / (w_main * 1.8), 0.0, 1.0) * gorge_t
     H = H * (1.0 - gorge_t * 0.94) + (bed_main + 5.5 * (1.0 - channel_main)) * (gorge_t * 0.94) + ledge + shoulder_noise
-    # Subtle horizontal cliff strata stepping on Khanda Crag east wall
+    # Subtle natural rock relief on Khanda Crag east wall (no artificial step-bands!)
     east_wall = (1.0 - _smoothstep(0.35, 1.45, e_d)) * np.clip((X - 240.0) / 140.0, 0.0, 1.0) * (1.0 - channel_main)
-    H += (np.sin(H * 0.20 + n_detail * 1.8) * 3.2 + n_detail * 8.5) * east_wall
+    H += (np.sin(H * 0.14 + n_detail * 2.4) * 0.8 + n_detail * 11.5) * east_wall
     H = np.where(d_main < w_main * 0.85, np.minimum(H, e_main - 2.6), H)
 
     trib_t = 1.0 - _smoothstep(w_trib * 0.55, w_trib * 3.6, d_trib)

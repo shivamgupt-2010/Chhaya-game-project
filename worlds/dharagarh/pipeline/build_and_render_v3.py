@@ -1028,9 +1028,10 @@ def scatter_kingdom_flora(bpy, ts: TerrainSampler, cc0_dir: str):
             (156, -296, 36),   # temple camera
             (98, 172, 34),     # fortress camera
             (-262, -365, 24),  # ghat camera
-            (248, -412, 24),   # monastery camera
-            (320, 296, 26),    # watermill camera
-            (135, 565, 30),    # southgate camera
+            (172, -405, 26),   # monastery camera (west of waterfall!)
+            (312, 264, 34),    # watermill camera (wide clear river corridor!)
+            (290, 263, 28),    # watermill sightline midpoint
+            (135, 565, 34),    # southgate camera
         ):
             if math.hypot(x - cam_x, zg - cam_zg) < r:
                 return True
@@ -1308,8 +1309,16 @@ def main():
         fb.inputs["Base Color"].default_value = (1.0, 0.68, 0.22, 1.0)
         fb.inputs["Emission Color"].default_value = (1.0, 0.58, 0.14, 1.0)
         fb.inputs["Emission Strength"].default_value = 9.0
+        mat_moss_cap = make_cc0_box_mat(bpy, args.cc0, "forest_floor", 0.30, (0.45, 0.85, 0.38), 0.96, 0.42, 0.55)
+        mat_bronze = bpy.data.materials.new("V4AgedBronze")
+        mat_bronze.use_nodes = True
+        bb = mat_bronze.node_tree.nodes.get("Principled BSDF")
+        bb.inputs["Base Color"].default_value = (0.58, 0.45, 0.24, 1.0)
+        bb.inputs["Metallic"].default_value = 0.82
+        bb.inputs["Roughness"].default_value = 0.36
         mat_map = {
             "stone_moss": mat_wall, "stone_dark": mat_fort, "stone_carved": mat_trim,
+            "moss_cap": mat_moss_cap, "aged_bronze": mat_bronze,
             "slate_roof": mat_slate, "dark_timber": mat_wood, "cloth_crimson": mat_cloth,
             "rune_amber": mat_flame, "water_pool": mat_water,
         }
@@ -1330,8 +1339,10 @@ def main():
                 o.location = (px, -pz, py)
                 o.rotation_euler[2] += ry
                 for slot in o.material_slots:
-                    if slot.material and slot.material.name in mat_map:
-                        slot.material = mat_map[slot.material.name]
+                    if slot.material:
+                        bname = slot.material.name.split(".")[0]
+                        if bname in mat_map:
+                            slot.material = mat_map[bname]
             v4_count += 1
         print(f"[V4 ARCH IN CYCLES] Imported {v4_count} V4 architecture & lantern placements!", flush=True)
 
@@ -1369,9 +1380,9 @@ def main():
         "temple":    ((158, 286, 404),   (85, 360, 392),   30.0, 112.0, 4.0),
         "fortress":  ((118, -198, 342),  (0, 40, 288),     26.0, 240.0, 5.0),
         "ghat":      ((-262, 365, 353),  (-222, 330, 344), 28.0, 55.0, 4.5),
-        "monastery": ((248, 412, 362),   (205, 452, 346),  26.0, 62.0, 4.5),
-        "watermill": ((320, -296, 174),  (274, -262, 160), 28.0, 58.0, 4.5),
-        "southgate": ((135, -565, 148),  (115, -510, 134), 26.0, 62.0, 4.5),
+        "monastery": ((172, 405, 364),   (212, 452, 346),  26.0, 62.0, 4.5),
+        "watermill": ((312, -264, 170),  (274, -262, 158), 26.0, 44.0, 4.5),
+        "southgate": ((132, -568, 146),  (115, -510, 134), 26.0, 62.0, 4.5),
         "aerial":    ((-310, -540, 580), (40, 50, 235),    24.0, 650.0, 6.4),
     }
     os.makedirs(args.out_dir, exist_ok=True)
@@ -1390,6 +1401,12 @@ def main():
         elif sname == "lake":
             sun_o.rotation_euler = (math.radians(66), 0, math.radians(-115))
             scene.view_settings.exposure = -0.35
+        elif sname == "ghat":
+            sun_o.rotation_euler = (math.radians(48), 0, math.radians(-62))
+            scene.view_settings.exposure = 0.05
+        elif sname in ("monastery", "watermill", "southgate"):
+            sun_o.rotation_euler = (math.radians(44), 0, math.radians(-128))
+            scene.view_settings.exposure = 0.0
         else:
             sun_o.rotation_euler = (math.radians(62), 0, math.radians(-136))
             scene.view_settings.exposure = -0.30

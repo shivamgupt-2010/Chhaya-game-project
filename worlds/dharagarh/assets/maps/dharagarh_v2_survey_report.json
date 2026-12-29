@@ -82,7 +82,7 @@
       "name": "Guardian's Sanctuary",
       "x": 380.0,
       "z": 35.0,
-      "y": 256.2,
+      "y": 255.8,
       "chunk": "E4",
       "kind": "sanctuary"
     },
@@ -136,7 +136,7 @@
       "name": "Bhairav Temple",
       "x": 425.0,
       "z": 415.0,
-      "y": 130.8,
+      "y": 123.6,
       "chunk": "F6",
       "kind": "temple"
     },
@@ -163,7 +163,7 @@
       "name": "Khanda Crag Plateau",
       "x": 505.0,
       "z": 85.0,
-      "y": 394.5,
+      "y": 397.3,
       "chunk": "F4",
       "kind": "plateau"
     },
@@ -181,7 +181,7 @@
       "name": "Eternal Falls Monastery",
       "x": 205.0,
       "z": -452.0,
-      "y": 343.5,
+      "y": 341.1,
       "chunk": "E1",
       "kind": "monastery"
     },
@@ -253,7 +253,7 @@
       "name": "Khanda Crag Colonnade",
       "x": 498.0,
       "z": 85.0,
-      "y": 394.1,
+      "y": 396.2,
       "chunk": "F4",
       "kind": "colonnade"
     },
