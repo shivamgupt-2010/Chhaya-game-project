@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/>
+<title>JALMANDAL — The Water Kingdom · CHHAYA Preview</title>
+<style>
+  html,body{margin:0;height:100%;background:#05090d;overflow:hidden;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#dff1f3;-webkit-user-select:none;user-select:none}
+  #app{position:fixed;inset:0}
+  canvas{display:block;width:100%;height:100%}
+  #hud{position:fixed;left:0;right:0;bottom:0;padding:10px 14px;display:flex;gap:14px;align-items:center;font-size:12px;letter-spacing:.06em;background:linear-gradient(transparent,rgba(0,0,0,.6));pointer-events:none;text-shadow:0 1px 2px #000}
+  #beat{font-weight:700;color:#8fe9f2;text-transform:uppercase}
+  #hint{opacity:.72}
+  #zone{position:fixed;top:12px;left:14px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;opacity:.88;text-shadow:0 1px 3px #000;pointer-events:none}
+  #title{position:fixed;top:10px;right:14px;font-size:11px;letter-spacing:.2em;opacity:.62;pointer-events:none}
+  #toast{position:fixed;left:50%;top:58%;transform:translateX(-50%);max-width:70%;text-align:center;font-size:15px;line-height:1.45;padding:10px 16px;border-radius:8px;background:rgba(6,14,18,.72);border:1px solid rgba(120,220,235,.28);opacity:0;transition:opacity .4s;pointer-events:none;text-shadow:0 1px 2px #000}
+  #lock{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);padding:10px 18px;border-radius:30px;background:rgba(6,14,18,.62);border:1px solid rgba(120,220,235,.32);font-size:13px;letter-spacing:.08em;text-align:center;cursor:pointer}
+  body.shot #hud, body.shot #lock, body.shot #zone, body.shot #title{display:none}
+  #err{position:fixed;inset:auto 10px 44px 10px;color:#ff9c8a;font:12px/1.4 monospace;white-space:pre-wrap;pointer-events:none}
+</style>
+<script type="importmap">
+{ "imports": { "three": "./libs/three.module.js", "three/addons/": "./libs/" } }
+</script>
+</head>
+<body>
+<div id="app"></div>
+<div id="zone">JALMANDAL · The Water Kingdom</div>
+<div id="title">CHHAYA · cinematic world preview</div>
+<div id="toast"></div>
+<div id="lock">click to enter · WASD move · mouse look · Shift sprint · F lamp · 1–8 weather beat · V lake tour · Space jump</div>
+<div id="hud"><span id="beat">A — ARRIVAL</span><span id="hint"></span></div>
+<div id="err"></div>
+<script type="module" src="./app.js"></script>
+</body>
+</html>

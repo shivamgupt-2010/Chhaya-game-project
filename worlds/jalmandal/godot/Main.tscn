@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3 uid="uid://jm_main_scene"]
+
+[ext_resource type="Script" path="res://godot/scripts/world.gd" id="1_world"]
+
+[node name="Jalmandal" type="Node3D"]
+script = ExtResource("1_world")

@@ -1,0 +1,46 @@
+; Engine configuration file.
+; Godot 4.5 Mobile configuration for CHHAYA — Jalmandal: The Water Kingdom.
+
+config_version=5
+
+[animation]
+
+compatibility/default_parent_skeleton_in_mesh_instance_3d=true
+
+[application]
+
+config/name="CHHAYA — Jalmandal (Water Kingdom)"
+config/description="Drowned caldera-lake kingdom: 5-tier Jal Mahal, Lotus Sanctum, sunken shikhara, bazaar, aqueduct mill, cliff villages, and guardian terrace. Tuned for Godot 4.5 Mobile."
+run/main_scene="res://godot/Main.tscn"
+config/features=PackedStringArray("4.5", "Mobile")
+boot_splash/bg_color=Color(0.05, 0.08, 0.14, 1)
+config/icon="res://icon.svg"
+boot_splash/show_image=false
+
+[autoload]
+
+Wind="*res://godot/scripts/wind.gd"
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[layer_names]
+
+3d_render/layer_1="world"
+
+[physics]
+
+3d/default_gravity=16.0
+
+[rendering]
+
+renderer/rendering_method="mobile"
+renderer/rendering_method.mobile="mobile"
+textures/default_filters/anisotropic_filtering_level=4
+lights_and_shadows/directional_shadow/size=2048
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=2
+environment/defaults/default_clear_color=Color(0.18, 0.27, 0.39, 1)
