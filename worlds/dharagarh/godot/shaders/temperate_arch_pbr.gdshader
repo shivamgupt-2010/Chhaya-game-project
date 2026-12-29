@@ -69,24 +69,28 @@ void fragment() {
 
 	vec2 tri_uv = mix(wpos.xz, mix(wpos.xy, wpos.zy, abs(n_w.x)), 1.0 - abs(n_w.y));
 	float n = fbm(tri_uv * 0.36);
+	float n_macro = fbm(wpos.xz * 0.085 + wpos.y * 0.04);
+	float n_micro = vnoise(tri_uv * 4.5);
 	float rain_streak = fbm(vec2(tri_uv.x * 1.45, tri_uv.y * 0.22));
 	float wet = clamp(u_rain_wetness, 0.0, 1.0);
+	float actual_rain = smoothstep(0.42, 0.92, wet);
 
-	// Sandstone variation, dark mortar recesses, vertical rain streaks & mossy upward ledges
-	vec3 col = u_base_color.rgb * mix(0.62, 1.15, h0) * mix(0.84, 1.08, n);
-	col *= mix(1.0, 0.70, rain_streak * 0.48 * (1.0 - abs(n_w.y)));
-	float moss = smoothstep(0.54, 0.90, n_w.y) * smoothstep(0.32, 0.76, n) * u_moss_amount;
-	col = mix(col, vec3(0.13, 0.28, 0.09) * (0.8 + 0.36 * n), moss);
-	col *= mix(1.0, 0.62, wet * (0.45 + 0.55 * (1.0 - moss)));
+	// Sandstone variation, macro patch breakup, deep mortar crevices, vertical rain streaks & mossy ledges
+	vec3 col = u_base_color.rgb * mix(0.56, 1.10, h0) * mix(0.76, 1.08, n_macro) * mix(0.88, 1.05, n_micro);
+	col *= mix(1.0, 0.64, rain_streak * 0.56 * (1.0 - abs(n_w.y)));
+	float moss = smoothstep(0.50, 0.88, n_w.y) * smoothstep(0.28, 0.74, n_macro) * max(u_moss_amount, 0.46);
+	col = mix(col, vec3(0.11, 0.24, 0.08) * (0.75 + 0.42 * n), moss);
+	// Only darken/gloss when actual rain hits (prevents dry sunlit stone looking like wet plastic!)
+	col *= mix(1.0, 0.66, actual_rain * (0.45 + 0.55 * (1.0 - moss)));
 
-	float wet_patch = smoothstep(0.50, 0.76, rain_streak) * wet;
-	float r_dry = mix(u_roughness, 0.95, moss);
-	float r_map = mix(r_dry, 0.14, max(wet * 0.72, wet_patch * 0.94));
-	float ao = clamp(0.45 + 0.55 * h0 - rain_streak * 0.18, 0.26, 1.0);
+	float wet_patch = smoothstep(0.52, 0.78, rain_streak) * actual_rain;
+	float r_dry = clamp(mix(max(u_roughness, 0.80), 0.97, moss) + (n_micro - 0.5) * 0.14, 0.68, 0.98);
+	float r_map = mix(r_dry, 0.26, max(actual_rain * 0.58, wet_patch * 0.85));
+	float ao = clamp(0.36 + 0.64 * h0 - rain_streak * 0.20, 0.22, 1.0);
 
 	ALBEDO = col;
-	ROUGHNESS = clamp(r_map, 0.10, 1.0);
-	SPECULAR = mix(0.34, 0.88, max(wet * 0.65, wet_patch));
+	ROUGHNESS = clamp(r_map, 0.22, 0.98);
+	SPECULAR = mix(0.22, 0.68, max(actual_rain * 0.50, wet_patch));
 	METALLIC = u_metallic;
 	AO = ao;
 	NORMAL = normalize((VIEW_MATRIX * vec4(n_pert_ws, 0.0)).xyz);
