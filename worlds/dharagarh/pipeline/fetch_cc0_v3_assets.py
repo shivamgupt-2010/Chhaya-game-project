@@ -30,11 +30,6 @@ HDRIS = [
 ]
 
 MODELS = [
-    "pine_tree_01",
-    "fir_tree_01",
-    "pine_sapling_medium",
-    "fir_sapling_medium",
-    "island_tree_01",
     "fern_02",
     "grass_medium_01",
     "shrub_02",
