@@ -66,6 +66,24 @@ LANDMARKS = {
     "15": {"name": "Khanda Crag Plateau",  "cx": 505.0,  "cz": 85.0,   "w": 155.0, "d": 260.0, "elev": 332.0, "r_blend": 0.0,   "kind": "plateau"},
 }
 
+# Single-source list of V4 new enterable building pads (id, name, cx, cz, w, d, elev_hint, r_blend, kind)
+NEW_LANDMARKS_V4 = {
+    "16": {"name": "Shivkund Ghat & Pavilion",   "cx": -222.0, "cz": -330.0, "w": 36.0, "d": 32.0, "elev": 342.0, "r_blend": 28.0, "kind": "ghat"},
+    "17": {"name": "Eternal Falls Monastery",    "cx": 205.0,  "cz": -452.0, "w": 34.0, "d": 26.0, "elev": 340.0, "r_blend": 0.0,  "kind": "monastery"},
+    "18": {"name": "Northern Pass Torana Gate",  "cx": -42.0,  "cz": -490.0, "w": 38.0, "d": 24.0, "elev": None,  "r_blend": 24.0, "kind": "gate"},
+    "19": {"name": "Ravine Suspension Bridge",   "cx": 218.0,  "cz": -240.0, "w": 68.0, "d": 10.0, "elev": None,  "r_blend": 0.0,  "kind": "suspension_bridge"},
+    "20": {"name": "Village Watermill",          "cx": 274.0,  "cz": 262.0,  "w": 22.0, "d": 18.0, "elev": None,  "r_blend": 18.0, "kind": "watermill"},
+    "21": {"name": "Village Bazaar & Well",      "cx": 168.0,  "cz": 268.0,  "w": 32.0, "d": 24.0, "elev": None,  "r_blend": 22.0, "kind": "bazaar"},
+    "22": {"name": "Dharamshala Pilgrim Inn",    "cx": 130.0,  "cz": 302.0,  "w": 26.0, "d": 22.0, "elev": None,  "r_blend": 22.0, "kind": "inn"},
+    "23": {"name": "Confluence Aarti Ghat",      "cx": 334.0,  "cz": 374.0,  "w": 34.0, "d": 28.0, "elev": None,  "r_blend": 0.0,  "kind": "ghat"},
+    "24": {"name": "Cloud Ridge Signal Beacon",  "cx": 445.0,  "cz": -355.0, "w": 34.0, "d": 32.0, "elev": None,  "r_blend": 28.0, "kind": "beacon"},
+    "25": {"name": "Khanda Crag Colonnade",      "cx": 498.0,  "cz": 85.0,   "w": 42.0, "d": 28.0, "elev": None,  "r_blend": 30.0, "kind": "colonnade"},
+    "26": {"name": "Old Cedar Logging Camp",     "cx": -315.0, "cz": -145.0, "w": 44.0, "d": 36.0, "elev": None,  "r_blend": 30.0, "kind": "camp"},
+    "27": {"name": "Southern Great Gate",        "cx": 115.0,  "cz": 510.0,  "w": 46.0, "d": 26.0, "elev": None,  "r_blend": 32.0, "kind": "gate"},
+    "28": {"name": "SW Cliffside Shrine",        "cx": -265.0, "cz": 430.0,  "w": 28.0, "d": 24.0, "elev": None,  "r_blend": 22.0, "kind": "shrine"},
+    "29": {"name": "Yajna Ruined Aqueduct",      "cx": -125.0, "cz": 290.0,  "w": 64.0, "d": 14.0, "elev": None,  "r_blend": 0.0,  "kind": "aqueduct"},
+}
+
 # Detailed Fortress sub-structures (relative to Fortress center (0, -40))
 FORTRESS_SUB = [
     ("gate_south",     0.0,    +88.0,  34.0, 18.0, "South Gatehouse"),
@@ -285,6 +303,19 @@ def build_heightfield(res=512):
         vm = 1.0 - _smoothstep(0.85, 1.75, vd)
         H = H * (1.0 - vm) + pad_y * vm
 
+    # Carve flat terrace pads beneath V4 new enterable architectures (zero floating corners!)
+    for _, info in NEW_LANDMARKS_V4.items():
+        if info["r_blend"] <= 0:
+            continue
+        nx, nz = info["cx"], info["cz"]
+        pw, pd = info["w"] * 0.52, info["d"] * 0.52
+        vi = int(np.clip((nx + HALF) / SIZE * (res - 1), 0, res - 1))
+        vj = int(np.clip((nz + HALF) / SIZE * (res - 1), 0, res - 1))
+        pad_y = float(info["elev"]) if info["elev"] is not None else float(H[vj, vi])
+        vd = np.maximum(np.abs(X - nx) / pw, np.abs(Z - nz) / pd)
+        vm = 1.0 - _smoothstep(0.80, 1.65, vd)
+        H = H * (1.0 - vm) + pad_y * vm
+
     # Carve Main Gorge River & West Tributary valleys LAST so riverbeds stay strictly accurate
     d_main, e_main, w_main = sample_river_field(X, Z, MAIN_RIVER)
     d_trib, e_trib, w_trib = sample_river_field(X, Z, WEST_TRIBUTARY)
@@ -387,6 +418,15 @@ def verify_and_export(data, out_dir=None):
         elif lid == "03":
             rec.update({"water_surface_y": 340.0, "bed_y": round(y_actual, 1)})
         registry[lid] = rec
+
+    # Include all V4 new landmarks in the single authoritative registry
+    for lid, info in NEW_LANDMARKS_V4.items():
+        y_actual = sample_h(H, info["cx"], info["cz"])
+        registry[lid] = {
+            "id": lid, "name": info["name"], "x": info["cx"], "z": info["cz"],
+            "y": round(y_actual, 1), "chunk": chunk_label(info["cx"], info["cz"]),
+            "kind": info["kind"],
+        }
 
     report = {
         "bounds_m": [-HALF, HALF],

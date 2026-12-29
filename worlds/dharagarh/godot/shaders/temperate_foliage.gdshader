@@ -1,13 +1,16 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 
-// Dharagarh V2.1 — Temperate Forest Foliage & Ferns
-// Implements: Multi-frequency Wind simulation, Subsurface scattering (SSS), Canopy AO & Rain gloss
+// Dharagarh V4 — Alpha-Cutout Fractal Foliage, Ferns & Meadow Grass
+// Implements: RGBA alpha-cutout botanical cards, Dual-wave Wind simulation, SSS translucency, AO & Rain gloss
 uniform vec3 u_tint : source_color = vec3(1.0, 1.0, 1.0);
+uniform bool u_use_albedo_tex = false;
+uniform sampler2D u_albedo_tex : source_color, filter_linear_mipmap, repeat_disable;
+uniform float u_alpha_cutoff = 0.40;
 uniform float u_time = 0.0;
 uniform float u_wind = 0.36;
 uniform float u_rain_wetness = 0.25;
-uniform vec3 u_backlight : source_color = vec3(0.32, 0.48, 0.16);
+uniform vec3 u_backlight : source_color = vec3(0.32, 0.50, 0.16);
 
 varying float v_h;
 varying float v_ao;
@@ -25,13 +28,22 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 col = u_tint * mix(0.68, 1.16, v_h) * mix(1.0, 0.76, u_rain_wetness);
+	vec3 base_c = u_tint;
+	float a = 1.0;
+	if (u_use_albedo_tex) {
+		vec4 tx = texture(u_albedo_tex, UV);
+		base_c *= tx.rgb;
+		a = tx.a;
+		ALPHA = a;
+		ALPHA_SCISSOR_THRESHOLD = u_alpha_cutoff;
+	}
+	vec3 col = base_c * mix(0.72, 1.18, v_h) * mix(1.0, 0.78, u_rain_wetness);
 	ALBEDO = col;
 	AO = v_ao;
-	ROUGHNESS = mix(0.82, 0.28, u_rain_wetness * 0.80);
-	SPECULAR = mix(0.20, 0.60, u_rain_wetness);
+	ROUGHNESS = mix(0.78, 0.26, u_rain_wetness * 0.80);
+	SPECULAR = mix(0.22, 0.62, u_rain_wetness);
 	// Warm-green Subsurface Scattering / sunlit leaf translucency
-	BACKLIGHT = u_backlight * (0.40 + 0.85 * v_h);
+	BACKLIGHT = u_backlight * (0.45 + 0.85 * v_h);
 	RIM = 0.28 * v_h;
 	RIM_TINT = 0.55;
 }

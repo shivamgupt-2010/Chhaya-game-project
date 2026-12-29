@@ -250,5 +250,257 @@
       325.0
     ],
     "ry": 0.0
+  },
+  {
+    "model": "shivkund_ghat_pavilion",
+    "pos": [
+      -222.0,
+      340.0,
+      -330.0
+    ],
+    "ry": -0.55
+  },
+  {
+    "model": "eternal_falls_monastery",
+    "pos": [
+      205.0,
+      340.0,
+      -452.0
+    ],
+    "ry": 1.35
+  },
+  {
+    "model": "northern_pass_gate",
+    "pos": [
+      -42.0,
+      369.98,
+      -490.0
+    ],
+    "ry": 0.08
+  },
+  {
+    "model": "ravine_suspension_bridge",
+    "pos": [
+      218.0,
+      228.0,
+      -240.0
+    ],
+    "ry": 0.0
+  },
+  {
+    "model": "village_watermill",
+    "pos": [
+      274.0,
+      142.9,
+      262.0
+    ],
+    "ry": 0.25
+  },
+  {
+    "model": "village_bazaar_well",
+    "pos": [
+      168.0,
+      164.77,
+      268.0
+    ],
+    "ry": 0.0
+  },
+  {
+    "model": "dharamshala_inn",
+    "pos": [
+      130.0,
+      158.44,
+      302.0
+    ],
+    "ry": 0.12
+  },
+  {
+    "model": "confluence_aarti_ghat",
+    "pos": [
+      334.0,
+      131.5,
+      374.0
+    ],
+    "ry": -0.78
+  },
+  {
+    "model": "cloud_ridge_beacon",
+    "pos": [
+      445.0,
+      409.95,
+      -355.0
+    ],
+    "ry": 0.45
+  },
+  {
+    "model": "khanda_crag_colonnade",
+    "pos": [
+      498.0,
+      394.09,
+      85.0
+    ],
+    "ry": -1.52
+  },
+  {
+    "model": "logging_camp_sawmill",
+    "pos": [
+      -315.0,
+      286.23,
+      -145.0
+    ],
+    "ry": 0.35
+  },
+  {
+    "model": "southern_great_gate",
+    "pos": [
+      115.0,
+      119.56,
+      510.0
+    ],
+    "ry": 0.18
+  },
+  {
+    "model": "sw_cliff_shrine",
+    "pos": [
+      -265.0,
+      147.4,
+      430.0
+    ],
+    "ry": 0.6
+  },
+  {
+    "model": "yajna_ruined_aqueduct",
+    "pos": [
+      -125.0,
+      157.32,
+      290.0
+    ],
+    "ry": -0.22
+  },
+  {
+    "model": "wayside_deepa_lantern",
+    "pos": [
+      30.0,
+      178.02,
+      190.0
+    ],
+    "ry": 0.0
+  },
+  {
+    "model": "wayside_deepa_lantern",
+    "pos": [
+      0.0,
+      203.38,
+      125.0
+    ],
+    "ry": 0.0
+  },
+  {
+    "model": "wayside_deepa_lantern",
+    "pos": [
+      158.0,
+      250.75,
+      -22.0
+    ],
+    "ry": 0.0
+  },
+  {
+    "model": "wayside_deepa_lantern",
+    "pos": [
+      252.0,
+      295.31,
+      -16.0
+    ],
+    "ry": 0.0
+  },
+  {
+    "model": "wayside_deepa_lantern",
+    "pos": [
+      325.0,
+      260.58,
+      22.0
+    ],
+    "ry": 0.0
+  },
+  {
+    "model": "wayside_deepa_lantern",
+    "pos": [
+      35.0,
+      304.84,
+      -195.0
+    ],
+    "ry": 0.0
+  },
+  {
+    "model": "wayside_deepa_lantern",
+    "pos": [
+      56.0,
+      323.16,
+      -265.0
+    ],
+    "ry": 0.0
+  },
+  {
+    "model": "wayside_deepa_lantern",
+    "pos": [
+      -205.0,
+      262.6,
+      -60.0
+    ],
+    "ry": 0.0
+  },
+  {
+    "model": "wayside_deepa_lantern",
+    "pos": [
+      -150.0,
+      312.23,
+      -210.0
+    ],
+    "ry": 0.0
+  },
+  {
+    "model": "wayside_deepa_lantern",
+    "pos": [
+      -45.0,
+      187.57,
+      170.0
+    ],
+    "ry": 0.0
+  },
+  {
+    "model": "wayside_deepa_lantern",
+    "pos": [
+      355.0,
+      233.78,
+      320.0
+    ],
+    "ry": 0.0
+  },
+  {
+    "model": "wayside_deepa_lantern",
+    "pos": [
+      400.0,
+      234.23,
+      375.0
+    ],
+    "ry": 0.0
+  },
+  {
+    "model": "wayside_deepa_lantern",
+    "pos": [
+      392.0,
+      369.46,
+      185.0
+    ],
+    "ry": 0.0
+  },
+  {
+    "model": "wayside_deepa_lantern",
+    "pos": [
+      -295.0,
+      264.55,
+      -72.0
+    ],
+    "ry": 0.0
   }
 ]

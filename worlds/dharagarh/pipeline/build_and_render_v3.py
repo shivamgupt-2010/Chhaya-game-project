@@ -411,6 +411,13 @@ def build_stone_bridge_v3(bpy, mat_wall, mat_trim, mat_dark, origin=(205.0, 20.0
             bm.faces.new((v[0], v[3], v[7], v[4]))
             bm.faces.new((v[1], v[5], v[6], v[2]))
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.05)
+    # Seal solid masonry spandrel piers directly above center pier (x=0) & outer abutments (x=+/-32)
+    top_z = deck_z - 1.5
+    sp_h = top_z - (spring_z - 1.2)
+    sp_cz = (spring_z - 1.2) + sp_h * 0.5
+    _add_box(bm, 0.0, 0.0, sp_cz, 7.6, half_y * 2.0, sp_h)
+    _add_box(bm, -33.2, 0.0, sp_cz, 12.2, half_y * 2.0, sp_h)
+    _add_box(bm, 33.2, 0.0, sp_cz, 12.2, half_y * 2.0, sp_h)
     spandrel = _bevel_and_assign(bpy, bm, "Bridge_SpandrelVault", mat_wall, smooth=False, bev_w=0.08, col=col)
 
     # 2. Radially oriented, smooth-beveled voussoir arch stones on both facades!
@@ -608,11 +615,13 @@ def build_fortress_v3(bpy, mat_wall, mat_trim, mat_slate, mat_cobble, origin=(0.
         bm_w.faces.new((v[1], v[5], v[6], v[2]))
     bmesh.ops.remove_doubles(bm_w, verts=bm_w.verts, dist=0.05)
 
-    # Grand Royal Archive Keep + flanking Barracks & Armory bodies
+    # Grand Royal Archive Keep + double-tier Barracks & Armory bodies
     _add_box(bm_w, 0, 32, 9.2, 50, 32, 18.4)
     _add_box(bm_w, 0, 32, 22.8, 30, 18, 9.2)  # upper clerestory tier!
     _add_box(bm_w, -62, -16, 6.8, 28, 46, 13.6)
+    _add_box(bm_w, -62, -16, 16.4, 18, 28, 6.2)  # Barracks upper clerestory!
     _add_box(bm_w, 62, -16, 6.8, 28, 46, 13.6)
+    _add_box(bm_w, 62, -16, 16.4, 18, 28, 6.2)   # Armory upper clerestory!
     _bevel_and_assign(bpy, bm_w, "Fort_CurtainWallsKeep", mat_wall, smooth=False, bev_w=0.14, col=col)
 
     # Radially beveled gatehouse voussoirs + projecting cornices + octagonal portico pillars + sharp crenellations!
@@ -648,6 +657,14 @@ def build_fortress_v3(bpy, mat_wall, mat_trim, mat_slate, mat_cobble, origin=(0.
                               matrix=Matrix.Translation((px, 11.2, 9.8)))
         _add_box(bm_t, px, 11.2, 3.2, 2.1, 2.1, 0.9)
         _add_box(bm_t, px, 11.2, 16.8, 2.3, 2.3, 0.8)
+    # Barracks & Armory carved colonnade pilasters along inner courtyard faces
+    for sx in (-1, 1):
+        px_col = sx * 47.0
+        for py in (-32, -22, -12, -2, 8):
+            bmesh.ops.create_cone(bm_t, cap_ends=True, segments=8, radius1=0.62, radius2=0.52, depth=12.4,
+                                  matrix=Matrix.Translation((px_col, py, 6.8)))
+            _add_box(bm_t, px_col, py, 1.0, 1.7, 1.7, 0.8)
+        _add_box(bm_t, sx * 62.0, -16, 13.4, 30.5, 48.5, 0.9)
     # Round corner bastion turrets with corbeled parapet rings!
     for sx in (-1, 1):
         for sy in (-1, 1):
@@ -670,8 +687,10 @@ def build_fortress_v3(bpy, mat_wall, mat_trim, mat_slate, mat_cobble, origin=(0.
     for cx, cy, sx, sy, zt, h in [
         (0, 32, 57, 40, 18.8, 4.8),   # Archive lower overhanging roof skirt
         (0, 32, 36, 23, 27.4, 7.2),   # Archive upper hipped roof crown!
-        (-62, -16, 33, 52, 13.6, 5.8),
-        (62, -16, 33, 52, 13.6, 5.8),
+        (-62, -16, 33, 52, 13.6, 4.4),
+        (-62, -16, 22, 33, 19.6, 4.8),  # Barracks upper hipped slate crown!
+        (62, -16, 33, 52, 13.6, 4.4),
+        (62, -16, 22, 33, 19.6, 4.8),   # Armory upper hipped slate crown!
         (-13.5, -86, 14.5, 18.0, 22.8, 4.8),
         (13.5, -86, 14.5, 18.0, 22.8, 4.8),
     ]:
@@ -1008,8 +1027,20 @@ def scatter_kingdom_flora(bpy, ts: TerrainSampler, cc0_dir: str):
             (206, 98, 22),     # bridge camera
             (156, -296, 36),   # temple camera
             (98, 172, 34),     # fortress camera
+            (-262, -365, 24),  # ghat camera
+            (248, -412, 24),   # monastery camera
+            (320, 296, 26),    # watermill camera
+            (135, 565, 30),    # southgate camera
         ):
             if math.hypot(x - cam_x, zg - cam_zg) < r:
+                return True
+        # Clear V4 new architecture footprints
+        for fx, fz, fr in (
+            (-222, -330, 22), (205, -452, 20), (-42, -490, 22), (274, 262, 16),
+            (168, 268, 20), (130, 302, 18), (334, 374, 20), (445, -355, 20),
+            (498, 85, 24), (-315, -145, 26), (115, 510, 28), (-265, 430, 18),
+        ):
+            if math.hypot(x - fx, zg - fz) < fr:
                 return True
         return False
 
@@ -1022,7 +1053,7 @@ def scatter_kingdom_flora(bpy, ts: TerrainSampler, cc0_dir: str):
         if excluded(x, zg):
             continue
         y = ts.y_at(x, zg)
-        if y < 194.0 or y > 418.0:
+        if y < 112.0 or y > 425.0:
             continue
         if math.hypot(x + 290, zg + 370) < 62:
             continue
@@ -1041,6 +1072,8 @@ def scatter_kingdom_flora(bpy, ts: TerrainSampler, cc0_dir: str):
         (-290, -370, 58, 138, 420),  # Shivkund lake emerald shore
         (0, -40, 106, 185, 380),     # Fortress hillside surround
         (205, -20, 24, 105, 280),    # Stone Bridge gorge rims
+        (115, 510, 32, 95, 220),     # Southern Great Gate valley framing
+        (274, 262, 22, 82, 180),     # Village Watermill riverside woods
     ]
     for cx, cz, rmin, rmax, n_tr in hero_zones:
         for _ in range(n_tr):
@@ -1050,7 +1083,7 @@ def scatter_kingdom_flora(bpy, ts: TerrainSampler, cc0_dir: str):
             if excluded(x, zg) or abs(x) > 580 or abs(zg) > 580:
                 continue
             y = ts.y_at(x, zg)
-            if y < 194.0 or ts.slope_at(x, zg) > 0.85:
+            if y < 112.0 or ts.slope_at(x, zg) > 0.85:
                 continue
             _, tmpl, sm = rng.choice(trees_tall)
             _scatter_linked(bpy, fcol, tmpl, x, zg, y - 0.45, sm * rng.uniform(0.85, 1.42), rng.uniform(0, math.tau))
@@ -1253,6 +1286,55 @@ def main():
     c_temple = build_maheshwar_temple_v3(bpy, mat_wall, mat_trim, mat_slate, origin=(85.0, 360.0, 370.0))
     c_fort = build_fortress_v3(bpy, mat_fort, mat_trim, mat_slate, mat_cobble, origin=(0.0, 40.0, 277.8))
 
+    # 2b. Import ALL 14 V4 new enterable architectures + wayside deepa lanterns from placements.json!
+    v4_models = {
+        "shivkund_ghat_pavilion", "eternal_falls_monastery", "northern_pass_gate",
+        "ravine_suspension_bridge", "village_watermill", "village_bazaar_well",
+        "dharamshala_inn", "confluence_aarti_ghat", "cloud_ridge_beacon",
+        "khanda_crag_colonnade", "logging_camp_sawmill", "southern_great_gate",
+        "sw_cliff_shrine", "yajna_ruined_aqueduct", "wayside_deepa_lantern",
+    }
+    pl_p = os.path.join(v2, "arch", "placements.json")
+    if os.path.exists(pl_p):
+        mat_wood = make_cc0_box_mat(bpy, args.cc0, "forest_floor", 0.35, (0.52, 0.34, 0.22), 0.90, 0.38, 0.50)
+        mat_cloth = bpy.data.materials.new("V4CrimsonCloth")
+        mat_cloth.use_nodes = True
+        cb = mat_cloth.node_tree.nodes.get("Principled BSDF")
+        cb.inputs["Base Color"].default_value = (0.54, 0.14, 0.11, 1.0)
+        cb.inputs["Roughness"].default_value = 0.88
+        mat_flame = bpy.data.materials.new("V4FlameGlow")
+        mat_flame.use_nodes = True
+        fb = mat_flame.node_tree.nodes.get("Principled BSDF")
+        fb.inputs["Base Color"].default_value = (1.0, 0.68, 0.22, 1.0)
+        fb.inputs["Emission Color"].default_value = (1.0, 0.58, 0.14, 1.0)
+        fb.inputs["Emission Strength"].default_value = 9.0
+        mat_map = {
+            "stone_moss": mat_wall, "stone_dark": mat_fort, "stone_carved": mat_trim,
+            "slate_roof": mat_slate, "dark_timber": mat_wood, "cloth_crimson": mat_cloth,
+            "rune_amber": mat_flame, "water_pool": mat_water,
+        }
+        v4_count = 0
+        for it in json.load(open(pl_p)):
+            mdl = it.get("model", "")
+            if mdl not in v4_models:
+                continue
+            gp = os.path.join(v2, "arch", f"{mdl}.glb")
+            if not os.path.exists(gp):
+                continue
+            before = set(bpy.data.objects)
+            bpy.ops.import_scene.gltf(filepath=gp)
+            imp = [o for o in set(bpy.data.objects) - before if o.type == "MESH"]
+            px, py, pz = it["pos"]
+            ry = float(it.get("ry", 0.0))
+            for o in imp:
+                o.location = (px, -pz, py)
+                o.rotation_euler[2] += ry
+                for slot in o.material_slots:
+                    if slot.material and slot.material.name in mat_map:
+                        slot.material = mat_map[slot.material.name]
+            v4_count += 1
+        print(f"[V4 ARCH IN CYCLES] Imported {v4_count} V4 architecture & lantern placements!", flush=True)
+
     # Optional Tier B sculpted 2K PBR mossy dome tower & guardians flanking temple/fortress!
     if args.tierb and os.path.isdir(args.tierb):
         for slug, px, py, pz, th, ry in [
@@ -1282,11 +1364,15 @@ def main():
 
     # 4. Render hero shots! (Blender Z-up: X, -Z_godot, Y_godot)
     shots = {
-        "lake":     ((-340, 295, 360),  (-262, 425, 340), 26.0, 155.0, 5.0),
-        "bridge":   ((206, -98, 224),   (205, 18, 218),   26.0, 118.0, 4.5),
-        "temple":   ((158, 286, 404),   (85, 360, 392),   30.0, 112.0, 4.0),
-        "fortress": ((118, -198, 342),  (0, 40, 288),     26.0, 240.0, 5.0),
-        "aerial":   ((-280, -520, 540), (35, 70, 240),    26.0, 620.0, 6.4),
+        "lake":      ((-340, 295, 360),  (-262, 425, 340), 26.0, 155.0, 5.0),
+        "bridge":    ((206, -98, 224),   (205, 18, 218),   26.0, 118.0, 4.5),
+        "temple":    ((158, 286, 404),   (85, 360, 392),   30.0, 112.0, 4.0),
+        "fortress":  ((118, -198, 342),  (0, 40, 288),     26.0, 240.0, 5.0),
+        "ghat":      ((-262, 365, 353),  (-222, 330, 344), 28.0, 55.0, 4.5),
+        "monastery": ((248, 412, 362),   (205, 452, 346),  26.0, 62.0, 4.5),
+        "watermill": ((320, -296, 174),  (274, -262, 160), 28.0, 58.0, 4.5),
+        "southgate": ((135, -565, 148),  (115, -510, 134), 26.0, 62.0, 4.5),
+        "aerial":    ((-310, -540, 580), (40, 50, 235),    24.0, 650.0, 6.4),
     }
     os.makedirs(args.out_dir, exist_ok=True)
     cd = bpy.data.cameras.new("CamV3")

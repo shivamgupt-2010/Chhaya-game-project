@@ -128,7 +128,7 @@
       "name": "Dharagarh Village",
       "x": 165.0,
       "z": 285.0,
-      "y": 164.6,
+      "y": 164.7,
       "chunk": "D5",
       "kind": "village"
     },
@@ -164,9 +164,135 @@
       "name": "Khanda Crag Plateau",
       "x": 505.0,
       "z": 85.0,
-      "y": 394.9,
+      "y": 394.5,
       "chunk": "F4",
       "kind": "plateau"
+    },
+    "16": {
+      "id": "16",
+      "name": "Shivkund Ghat & Pavilion",
+      "x": -222.0,
+      "z": -330.0,
+      "y": 340.6,
+      "chunk": "B2",
+      "kind": "ghat"
+    },
+    "17": {
+      "id": "17",
+      "name": "Eternal Falls Monastery",
+      "x": 205.0,
+      "z": -452.0,
+      "y": 343.5,
+      "chunk": "E1",
+      "kind": "monastery"
+    },
+    "18": {
+      "id": "18",
+      "name": "Northern Pass Torana Gate",
+      "x": -42.0,
+      "z": -490.0,
+      "y": 370.0,
+      "chunk": "C1",
+      "kind": "gate"
+    },
+    "19": {
+      "id": "19",
+      "name": "Ravine Suspension Bridge",
+      "x": 218.0,
+      "z": -240.0,
+      "y": 215.4,
+      "chunk": "E2",
+      "kind": "suspension_bridge"
+    },
+    "20": {
+      "id": "20",
+      "name": "Village Watermill",
+      "x": 274.0,
+      "z": 262.0,
+      "y": 142.9,
+      "chunk": "E5",
+      "kind": "watermill"
+    },
+    "21": {
+      "id": "21",
+      "name": "Village Bazaar & Well",
+      "x": 168.0,
+      "z": 268.0,
+      "y": 164.8,
+      "chunk": "D5",
+      "kind": "bazaar"
+    },
+    "22": {
+      "id": "22",
+      "name": "Dharamshala Pilgrim Inn",
+      "x": 130.0,
+      "z": 302.0,
+      "y": 158.4,
+      "chunk": "D5",
+      "kind": "inn"
+    },
+    "23": {
+      "id": "23",
+      "name": "Confluence Aarti Ghat",
+      "x": 334.0,
+      "z": 374.0,
+      "y": 131.0,
+      "chunk": "E5",
+      "kind": "ghat"
+    },
+    "24": {
+      "id": "24",
+      "name": "Cloud Ridge Signal Beacon",
+      "x": 445.0,
+      "z": -355.0,
+      "y": 409.9,
+      "chunk": "F2",
+      "kind": "beacon"
+    },
+    "25": {
+      "id": "25",
+      "name": "Khanda Crag Colonnade",
+      "x": 498.0,
+      "z": 85.0,
+      "y": 394.1,
+      "chunk": "F4",
+      "kind": "colonnade"
+    },
+    "26": {
+      "id": "26",
+      "name": "Old Cedar Logging Camp",
+      "x": -315.0,
+      "z": -145.0,
+      "y": 286.2,
+      "chunk": "B3",
+      "kind": "camp"
+    },
+    "27": {
+      "id": "27",
+      "name": "Southern Great Gate",
+      "x": 115.0,
+      "z": 510.0,
+      "y": 119.6,
+      "chunk": "D6",
+      "kind": "gate"
+    },
+    "28": {
+      "id": "28",
+      "name": "SW Cliffside Shrine",
+      "x": -265.0,
+      "z": 430.0,
+      "y": 147.4,
+      "chunk": "B6",
+      "kind": "shrine"
+    },
+    "29": {
+      "id": "29",
+      "name": "Yajna Ruined Aqueduct",
+      "x": -125.0,
+      "z": 290.0,
+      "y": 157.3,
+      "chunk": "C5",
+      "kind": "aqueduct"
     }
   },
   "chunks": [
@@ -212,7 +338,9 @@
         0.0,
         -400.0
       ],
-      "landmarks": [],
+      "landmarks": [
+        "18"
+      ],
       "y_range": [
         346.36,
         434.89
@@ -245,7 +373,8 @@
         -400.0
       ],
       "landmarks": [
-        "02"
+        "02",
+        "17"
       ],
       "y_range": [
         237.52,
@@ -295,7 +424,8 @@
         -200.0
       ],
       "landmarks": [
-        "03"
+        "03",
+        "16"
       ],
       "y_range": [
         281.77,
@@ -346,7 +476,9 @@
         400.0,
         -200.0
       ],
-      "landmarks": [],
+      "landmarks": [
+        "19"
+      ],
       "y_range": [
         210.21,
         413.19
@@ -363,7 +495,8 @@
         -200.0
       ],
       "landmarks": [
-        "14"
+        "14",
+        "24"
       ],
       "y_range": [
         384.81,
@@ -399,7 +532,8 @@
         0.0
       ],
       "landmarks": [
-        "13"
+        "13",
+        "26"
       ],
       "y_range": [
         224.14,
@@ -569,11 +703,12 @@
         200.0
       ],
       "landmarks": [
-        "15"
+        "15",
+        "25"
       ],
       "y_range": [
         255.21,
-        395.53
+        394.77
       ]
     },
     {
@@ -621,7 +756,8 @@
         400.0
       ],
       "landmarks": [
-        "09"
+        "09",
+        "29"
       ],
       "y_range": [
         137.08,
@@ -639,7 +775,9 @@
         400.0
       ],
       "landmarks": [
-        "11"
+        "11",
+        "21",
+        "22"
       ],
       "y_range": [
         129.7,
@@ -656,7 +794,10 @@
         400.0,
         400.0
       ],
-      "landmarks": [],
+      "landmarks": [
+        "20",
+        "23"
+      ],
       "y_range": [
         119.69,
         370.29
@@ -704,7 +845,9 @@
         -200.0,
         600.0
       ],
-      "landmarks": [],
+      "landmarks": [
+        "28"
+      ],
       "y_range": [
         103.21,
         157.76
@@ -736,7 +879,9 @@
         200.0,
         600.0
       ],
-      "landmarks": [],
+      "landmarks": [
+        "27"
+      ],
       "y_range": [
         105.91,
         331.52

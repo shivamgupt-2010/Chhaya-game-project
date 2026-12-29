@@ -104,8 +104,8 @@ func _process(delta: float) -> void:
 	var nx := global_position.x + vel.x * delta
 	var nz := global_position.z + vel.y * delta
 	var solved: Vector2 = world.resolve_collisions(nx, nz, global_position.y - eye_height, 0.38)
-	solved.x = clampf(solved.x, -592.0, 592.0)
-	solved.y = clampf(solved.y, -592.0, 592.0)
+	solved.x = clampf(solved.x, -598.0, 598.0)
+	solved.y = clampf(solved.y, -598.0, 598.0)
 	global_position.x = solved.x
 	global_position.z = solved.y
 	var bob := 0.0

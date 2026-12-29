@@ -136,11 +136,16 @@ func _attach_scatter(holder: Node3D, id: String, ring: int) -> void:
 		mmi.multimesh = mm
 		if k == "mossy_boulder":
 			mmi.material_override = boulder_mat
-		elif k in ["temperate_fern", "meadow_grass"]:
+		elif k == "meadow_grass":
 			mmi.material_override = foliage_mat
 			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			mmi.visibility_range_end = 115.0
+		elif k == "temperate_fern":
+			# Preserve embedded RGBA alpha-cutout fern frond texture!
+			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mmi.visibility_range_end = 125.0
 		else:
+			# Preserve V4 fractal-branched bark + alpha-cutout Deodar/Oak botanical cards!
 			mmi.visibility_range_end = 480.0
 		holder.add_child(mmi)
 

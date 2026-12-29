@@ -116,6 +116,10 @@ def inside_clearing(x, z, water_mask, H):
         pad = 16.0 if lid != "01" else 18.0
         if abs(x - info["cx"]) < info["w"] * 0.5 + pad and abs(z - info["cz"]) < info["d"] * 0.5 + pad:
             return True
+    # V4 new enterable landmarks clearing
+    for lid, info in W.NEW_LANDMARKS_V4.items():
+        if abs(x - info["cx"]) < info["w"] * 0.5 + 8.0 and abs(z - info["cz"]) < info["d"] * 0.5 + 8.0:
+            return True
     return False
 
 
@@ -377,37 +381,75 @@ def build_flora_assets():
     print("FLORA OK: 5 temperate assets exported")
 
 
-def build_backdrop_peaks():
-    # Outer 4 km mountain skyline framing Dharagarh Peak (N, >600 m) and misty valley ridges
+def build_backdrop_peaks(H=None):
+    # High-detail ridged-noise alpine rim skirt (596 m -> 2150 m) seamlessly wrapping the full 1200x1200 m world!
+    # Eliminates angular low-poly horizon peaks and hides map edges from every walkable border.
     m = G.Mesh("backdrop_peaks")
-    rng = np.random.default_rng(77)
-    segs = 72
-    r_in, r_out = 720.0, 2100.0
+    segs = 160
+    rings = 8
+    r_vals = [598.0, 650.0, 740.0, 880.0, 1080.0, 1340.0, 1680.0, 2150.0]
     pos, nrm, uv, col, idx = [], [], [], [], []
-    for i in range(segs):
-        a = 2 * math.pi * i / segs
-        ca, sa = math.cos(a), math.sin(a)
-        # Tallest alpine ridge directly North (-Z)
-        north_w = max(0.0, -sa)
-        pk = 520.0 + 420.0 * (north_w ** 1.8) + float(rng.uniform(-55, 85))
-        if abs(a + math.pi * 0.5) < 0.22:
-            pk += 210.0  # Dharagarh Peak hero silhouette!
-        pos.append([ca * r_in, 160.0 + 180.0 * north_w, sa * r_in])
-        pos.append([ca * r_out, pk, sa * r_out])
-        nrm.extend([[-ca, 0.5, -sa], [-ca, 0.45, -sa]])
-        uv.extend([[i / segs, 0.0], [i / segs, 1.0]])
-        c_low = [0.22, 0.30, 0.28]
-        c_hi = [0.58, 0.64, 0.72] if north_w > 0.55 else [0.34, 0.42, 0.48]
-        col.extend([c_low, c_hi])
-        a0 = i * 2
-        b0 = ((i + 1) % segs) * 2
-        idx.append([a0, b0, a0 + 1])
-        idx.append([b0, b0 + 1, a0 + 1])
-    m.add(np.array(pos), np.array(nrm), np.array(uv), np.array(col), np.array(idx, dtype=np.int64), mat=0)
+
+    def _edge_h(x, z):
+        if H is None:
+            return 240.0
+        return float(W.sample_h(H, float(np.clip(x, -W.HALF, W.HALF)), float(np.clip(z, -W.HALF, W.HALF))))
+
+    for ri, rad in enumerate(r_vals):
+        t = ri / float(rings - 1)
+        for i in range(segs):
+            a = 2.0 * math.pi * i / segs
+            ca, sa = math.cos(a), math.sin(a)
+            # Square-blended inner ring hugs the exact +/-600 m terrain edge cleanly!
+            box_scale = 1.0 / max(abs(ca), abs(sa), 1e-4)
+            r_eff = (598.0 * box_scale) * (1.0 - min(1.0, t * 2.5)) + rad * min(1.0, t * 2.5)
+            x = ca * r_eff
+            z = sa * r_eff
+            edge_y = _edge_h(x, z)
+            north_w = max(0.0, -sa)
+            east_w = max(0.0, ca)
+            # Layered ridged FBM noise (authentic Himalayan alpine silhouettes!)
+            nx_p = x * 0.0021 + 2.3
+            nz_p = z * 0.0021 - 1.4
+            rn = float(W.ridged(np.array([nx_p]), np.array([nz_p]), octaves=5)[0])
+            fn = float(W.fbm(np.array([x * 0.0045 - 1.1]), np.array([z * 0.0045 + 3.2]), octaves=4)[0])
+            # Hero peaks: Dharagarh Peak (N), Cloud Spire (NE), Western Fang (NW)
+            hero = 0.0
+            for pa, ph, pw in [(-math.pi * 0.5, 290.0, 0.24), (-0.72, 210.0, 0.22), (-2.38, 175.0, 0.26), (0.35, 110.0, 0.30)]:
+                da = abs((a - pa + math.pi) % (2.0 * math.pi) - math.pi)
+                if da < pw:
+                    hero += ph * (math.cos(da / pw * math.pi * 0.5) ** 2)
+            rise = (t ** 1.25) * (240.0 + 360.0 * (north_w ** 1.5) + 120.0 * east_w + rn * 285.0 + fn * 58.0 + hero)
+            y = edge_y * (1.0 - t ** 0.75) + (165.0 + 210.0 * north_w) * (t ** 0.75) + rise - (3.5 if ri == 0 else 0.0)
+            pos.append([x, y, z])
+            nrm.append([0.0, 1.0, 0.0])
+            uv.append([i / float(segs) * 6.0, t])
+            # Emerald forest lower skirt -> cool misty blue-slate peaks -> soft snow crests
+            snow = max(0.0, min(1.0, (y - 690.0) / 180.0))
+            c_low = np.array([0.14, 0.26, 0.14])
+            c_mid = np.array([0.27, 0.35, 0.42])
+            c_hi = np.array([0.66, 0.72, 0.79])
+            c = c_low * (1.0 - min(1.0, t * 2.0)) + c_mid * min(1.0, t * 2.0)
+            c = c * (1.0 - snow) + c_hi * snow
+            col.append(c.tolist())
+
+    for ri in range(rings - 1):
+        for i in range(segs):
+            i2 = (i + 1) % segs
+            a = ri * segs + i
+            b = ri * segs + i2
+            c = (ri + 1) * segs + i
+            d = (ri + 1) * segs + i2
+            idx.append([a, b, c])
+            idx.append([b, d, c])
+    pos_a = np.array(pos, dtype=np.float64)
+    idx_a = np.array(idx, dtype=np.int64)
+    nrm_a = G.compute_normals(pos_a, idx_a)
+    m.add(pos_a, nrm_a, np.array(uv), np.array(col), idx_a, mat=0)
     G.save_glb(os.path.join(OUT, "backdrop_peaks.glb"), m, [
-        {"name": "backdrop_mat", "baseColor": [1.0, 1.0, 1.0, 1.0], "roughness": 0.95, "doubleSided": True},
+        {"name": "backdrop_mat", "baseColor": [1.0, 1.0, 1.0, 1.0], "roughness": 0.94, "doubleSided": True},
     ])
-    print("BACKDROP OK: 4km Dharagarh Peak ring exported")
+    print("BACKDROP OK: seamless 160x8 ridged alpine rim skirt (598 m -> 2150 m) exported")
 
 
 def main():
@@ -425,7 +467,7 @@ def main():
 
     # 2. Flora & Backdrop
     build_flora_assets()
-    build_backdrop_peaks()
+    build_backdrop_peaks(H)
 
     # 3. Slice 6x6 seamless chunks + per-chunk vegetation scatter manifests
     rng = np.random.default_rng(2026)

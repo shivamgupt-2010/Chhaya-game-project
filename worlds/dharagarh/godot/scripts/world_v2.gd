@@ -140,7 +140,7 @@ func _ready() -> void:
 	_build_rain_and_mist()
 	_build_hud()
 	_apply_beat(0)
-	_show_toast("DHARAGARH V2 — 1.2×1.2 km TEMPERATE KINGDOM")
+	_show_toast("DHARAGARH V4 — 1200×1200 m TEMPERATE KINGDOM")
 
 
 func _load_manifest() -> void:
@@ -168,7 +168,7 @@ func ground_at(x: float, z: float) -> float:
 
 
 func resolve_collisions(px: float, pz: float, _py: float, _r: float = 0.38) -> Vector2:
-	return Vector2(clampf(px, -592.0, 592.0), clampf(pz, -592.0, 592.0))
+	return Vector2(clampf(px, -598.0, 598.0), clampf(pz, -598.0, 598.0))
 
 
 func _build_materials() -> void:
@@ -304,7 +304,9 @@ func _build_waterfall_mist_and_embers() -> void:
 		pt.mesh = quad
 		add_child(pt)
 	# Warm glowing ember motes rising over key temple braziers & Yajna Kund
-	for ep in [Vector3(0.0, 281.0, 48.0), Vector3(-225.0, 155.0, 355.0), Vector3(85.0, 372.0, -342.0)]:
+	for ep in [
+		Vector3(0.0, 281.0, 48.0), Vector3(-225.0, 155.0, 355.0), Vector3(85.0, 372.0, -342.0)
+	]:
 		var em := CPUParticles3D.new()
 		em.position = ep
 		em.amount = 48
