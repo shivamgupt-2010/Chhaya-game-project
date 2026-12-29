@@ -219,17 +219,25 @@ def make_terrain_cc0_mat(bpy, cc0_dir: str):
     slope.inputs["From Max"].default_value = 0.80
     nt.links.new(sep_n.outputs["Z"], slope.inputs["Value"])
 
-    # Slight lush emerald boost so mountain meadows match Ghost of Tsushima vibrance!
+    # Lush cool emerald green meadow & mossy dark-pine forest floor (Ghost of Tsushima vibrancy!)
     hsv = nt.nodes.new("ShaderNodeHueSaturation")
-    hsv.inputs["Saturation"].default_value = 1.24
+    hsv.inputs["Hue"].default_value = 0.56
+    hsv.inputs["Saturation"].default_value = 1.48
     hsv.inputs["Value"].default_value = 0.92
     nt.links.new(veg_mix.outputs[2], hsv.inputs["Color"])
+
+    moss_tint = nt.nodes.new("ShaderNodeMix")
+    moss_tint.data_type = "RGBA"
+    moss_tint.blend_type = "MIX"
+    moss_tint.inputs[0].default_value = 0.42
+    moss_tint.inputs[7].default_value = (0.055, 0.165, 0.048, 1.0)
+    nt.links.new(hsv.outputs["Color"], moss_tint.inputs[6])
 
     land_mix = nt.nodes.new("ShaderNodeMix")
     land_mix.data_type = "RGBA"
     nt.links.new(slope.outputs["Result"], land_mix.inputs[0])
     nt.links.new(c_col.outputs["Color"], land_mix.inputs[6])
-    nt.links.new(hsv.outputs["Color"], land_mix.inputs[7])
+    nt.links.new(moss_tint.outputs[2], land_mix.inputs[7])
 
     # Submerged pebble bed around rivers/lake (Z < 196m or Shivkund Lake rim < 344m!)
     bed_mask = nt.nodes.new("ShaderNodeMapRange")
@@ -526,7 +534,7 @@ def build_maheshwar_temple_v3(bpy, mat_wall, mat_trim, mat_slate, origin=(85.0, 
                           matrix=Matrix.Translation((0.0, 0.5, 41.6)))
     bmesh.ops.create_uvsphere(bm_s, u_segments=20, v_segments=12, radius=1.25,
                               matrix=Matrix.Translation((0.0, 0.5, 43.4)) @ Matrix.Diagonal((1.0, 1.0, 1.6, 1.0)))
-    _bevel_and_assign(bpy, bm_s, "Temple_NagaraShikhara", mat_trim, smooth=True, bev_w=0.0, col=col)
+    _bevel_and_assign(bpy, bm_s, "Temple_NagaraShikhara", mat_trim, smooth=False, bev_w=0.0, col=col)
 
     # 3. Sloped overhanging chhajja eaves + carved octagonal mandapa pillars
     bm_e = bmesh.new()
@@ -577,9 +585,17 @@ def build_fortress_v3(bpy, mat_wall, mat_trim, mat_slate, mat_cobble, origin=(0.
     _add_box(bm_w, 0, -86, 16.5, 16, 12, 8.5)
     # Grand Royal Archive Keep inside courtyard
     _add_box(bm_w, 0, 32, 9.0, 48, 30, 18.0)
-    # Flanking Barracks & Armory
+    # Flanking Barracks & Armory + recessed arch pilasters & cornice bands for rich architectural depth
     _add_box(bm_w, -62, -16, 6.5, 28, 46, 13.0)
     _add_box(bm_w, 62, -16, 6.5, 28, 46, 13.0)
+    for x in range(-80, 81, 16):
+        if abs(x) < 20:
+            continue
+        _add_box(bm_w, x, -87.4, 7.2, 2.2, 1.4, 14.8)
+    _add_box(bm_w, 0, -87.2, 14.8, 192, 1.4, 1.1)
+    _add_box(bm_w, 0, 16.5, 16.8, 49.6, 1.6, 1.2)
+    for px in (-18, -9, 0, 9, 18):
+        _add_box(bm_w, px, 16.4, 8.2, 1.8, 1.8, 15.2)
     _bevel_and_assign(bpy, bm_w, "Fort_CurtainWallsKeep", mat_wall, smooth=False, bev_w=0.22, col=col)
 
     # Round bastion corner turrets + conical Himalayan slate roofs!
@@ -664,75 +680,156 @@ def _scatter_linked(bpy, col, templates, x, z_godot, y, scale, yaw, tilt=0.0):
         col.objects.link(inst)
 
 
-def _make_himalayan_deodar_proto(bpy, cc0_dir: str, name="HimalayanDeodar", height=18.5, seed=7):
-    """Lush game-ready (~2,400 tri) Himalayan Deodar Cedar w/ gnarled tapered trunk,
-    tiered curved drooping branches & feathered emerald pine-needle frond cards + SSS!"""
-    import bmesh
-    from mathutils import Matrix, Euler
+def _gen_botanical_card_img(bpy, name: str, kind: str, seed: int = 7):
+    """Paint crisp 512x512 RGBA alpha-cutout pine needle bough / broadleaf oak twig sprays
+    in pure numpy straight into bpy.data.images (zero external Pillow dependency!)."""
+    import numpy as np
+    if name in bpy.data.images:
+        return bpy.data.images[name]
     rng = random.Random(seed)
-    # Bark material
-    mat_bark = make_cc0_box_mat(bpy, cc0_dir, "cliff_side", 0.55, (0.58, 0.44, 0.34), 0.96, 0.45, 0.55)
-    # Needle foliage material w/ real 2K leafy_grass CC0 texture + emerald shift + SSS!
-    mat_nd = bpy.data.materials.new(f"DeodarNeedles_{name}")
-    mat_nd.use_nodes = True
-    nt = mat_nd.node_tree
+    S = 512
+    buf = np.zeros((S, S, 4), dtype=np.float32)
+
+    def draw_seg(x0, y0, x1, y1, r_px, col):
+        n = max(int(math.hypot(x1 - x0, y1 - y0) / max(r_px * 0.45, 0.8)), 2)
+        ys, xs = np.linspace(y0, y1, n), np.linspace(x0, x1, n)
+        ir = max(int(math.ceil(r_px)), 1)
+        for cx, cy in zip(xs, ys):
+            ix, iy = int(cx), int(cy)
+            y_lo, y_hi = max(0, iy - ir), min(S, iy + ir + 1)
+            x_lo, x_hi = max(0, ix - ir), min(S, ix + ir + 1)
+            buf[y_lo:y_hi, x_lo:x_hi, 0] = col[0]
+            buf[y_lo:y_hi, x_lo:x_hi, 1] = col[1]
+            buf[y_lo:y_hi, x_lo:x_hi, 2] = col[2]
+            buf[y_lo:y_hi, x_lo:x_hi, 3] = 1.0
+
+    def draw_leaf(cx, cy, rx, ry, ang, col):
+        ir = int(max(rx, ry)) + 2
+        y_lo, y_hi = max(0, int(cy) - ir), min(S, int(cy) + ir + 1)
+        x_lo, x_hi = max(0, int(cx) - ir), min(S, int(cx) + ir + 1)
+        if x_lo >= x_hi or y_lo >= y_hi:
+            return
+        yy, xx = np.mgrid[y_lo:y_hi, x_lo:x_hi]
+        dx, dy = xx - cx, yy - cy
+        ca, sa = math.cos(ang), math.sin(ang)
+        lx = (dx * ca + dy * sa) / max(rx, 1.0)
+        ly = (-dx * sa + dy * ca) / max(ry, 1.0)
+        mask = (lx * lx + ly * ly * (1.0 + 0.65 * np.abs(lx))) <= 1.0
+        sub = buf[y_lo:y_hi, x_lo:x_hi]
+        sub[mask, 0] = col[0]
+        sub[mask, 1] = col[1]
+        sub[mask, 2] = col[2]
+        sub[mask, 3] = 1.0
+
+    if kind == "deodar":
+        # Central twig (Blender UV y=0 is bottom, y=S is top!)
+        draw_seg(256, 10, 256, 472, 4.5, (0.20, 0.14, 0.09))
+        for k in range(30):
+            t = k / 29.0
+            sy = 24 + t * 440
+            span = (1.0 - t * 0.72) * 208 + 26
+            for side in (-1, 1):
+                ex = 256 + side * span * rng.uniform(0.84, 1.06)
+                ey = sy + rng.uniform(22, 54)
+                draw_seg(256, sy, ex, ey, max(1.6, 3.0 * (1 - t * 0.45)), (0.18, 0.13, 0.08))
+                for j in range(20):
+                    u = j / 19.0
+                    bx, by = 256 + (ex - 256) * u, sy + (ey - sy) * u
+                    for ns in (-1, 1):
+                        ang = math.atan2(ey - sy, ex - 256) + ns * rng.uniform(0.50, 1.15)
+                        ln = rng.uniform(18, 38) * (1.0 - u * 0.30)
+                        g = rng.uniform(0.24, 0.50)
+                        col = (g * rng.uniform(0.28, 0.42), g, g * rng.uniform(0.26, 0.40))
+                        draw_seg(bx, by, bx + math.cos(ang) * ln, by + math.sin(ang) * ln, rng.uniform(1.4, 2.3), col)
+    else:
+        twigs = [((256, 14), (256, 405)), ((256, 125), (118, 305)), ((256, 148), (392, 320)),
+                 ((256, 255), (146, 412)), ((256, 265), (366, 418))]
+        for (x0, y0), (x1, y1) in twigs:
+            draw_seg(x0, y0, x1, y1, 3.6, (0.20, 0.14, 0.09))
+            for _ in range(17):
+                u = rng.uniform(0.16, 1.0)
+                cx = x0 + (x1 - x0) * u + rng.uniform(-44, 44)
+                cy = y0 + (y1 - y0) * u + rng.uniform(-44, 44)
+                g = rng.uniform(0.26, 0.54)
+                col = (g * rng.uniform(0.28, 0.44), g, g * rng.uniform(0.20, 0.34))
+                draw_leaf(cx, cy, rng.uniform(22, 38), rng.uniform(12, 22), rng.uniform(0, math.pi), col)
+
+    img = bpy.data.images.new(name, width=S, height=S, alpha=True)
+    img.pixels.foreach_set(buf.ravel())
+    img.pack()
+    return img
+
+
+def _make_card_mat(bpy, name: str, card_img, sss: float = 0.42):
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    nt = mat.node_tree
     nt.nodes.clear()
     out = nt.nodes.new("ShaderNodeOutputMaterial")
     bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
-    nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
-    gp = _find_tex(cc0_dir, "leafy_grass", "Diffuse")
-    if gp:
-        tc = nt.nodes.new("ShaderNodeTexCoord")
-        mp = nt.nodes.new("ShaderNodeMapping")
-        mp.inputs["Scale"].default_value = (2.2, 2.2, 2.2)
-        im = nt.nodes.new("ShaderNodeTexImage")
-        im.image = bpy.data.images.load(gp, check_existing=True)
-        im.projection = "BOX"
-        hsv = nt.nodes.new("ShaderNodeHueSaturation")
-        hsv.inputs["Hue"].default_value = 0.52
-        hsv.inputs["Saturation"].default_value = 1.18
-        hsv.inputs["Value"].default_value = 0.62 if seed % 2 == 0 else 0.78
-        nt.links.new(tc.outputs["Object"], mp.inputs["Vector"])
-        nt.links.new(mp.outputs["Vector"], im.inputs["Vector"])
-        nt.links.new(im.outputs["Color"], hsv.inputs["Color"])
-        nt.links.new(hsv.outputs["Color"], bsdf.inputs["Base Color"])
-    else:
-        bsdf.inputs["Base Color"].default_value = (0.055, 0.145, 0.048, 1.0)
-    bsdf.inputs["Roughness"].default_value = 0.62
+    tex = nt.nodes.new("ShaderNodeTexImage")
+    tex.image = card_img
+    tex.extension = "CLIP"
+    nt.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+    gt = nt.nodes.new("ShaderNodeMath")
+    gt.operation = "GREATER_THAN"
+    gt.inputs[1].default_value = 0.35
+    nt.links.new(tex.outputs["Alpha"], gt.inputs[0])
+    nt.links.new(gt.outputs["Value"], bsdf.inputs["Alpha"])
+    bsdf.inputs["Roughness"].default_value = 0.56
     if "Subsurface Weight" in bsdf.inputs:
-        bsdf.inputs["Subsurface Weight"].default_value = 0.38
+        bsdf.inputs["Subsurface Weight"].default_value = sss
+    nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
+    return mat
+
+
+def _add_card(bm, uv_layer, matrix, w, h, bend=0.18):
+    """Add a slightly arched 2-segment quad foliage card with clean (0..1) UVs."""
+    from mathutils import Vector
+    hw = w * 0.5
+    rows = []
+    for vy, vz, bv in ((0.0, 0.0, 0.0), (0.5, 0.0, bend * h), (1.0, 0.0, -bend * 0.35 * h)):
+        v0 = bm.verts.new(matrix @ Vector((-hw, vy * h, vz + bv)))
+        v1 = bm.verts.new(matrix @ Vector((hw, vy * h, vz + bv)))
+        rows.append((v0, v1, vy))
+    for ri in range(2):
+        a0, a1, va = rows[ri]
+        b0, b1, vb = rows[ri + 1]
+        f = bm.faces.new((a0, a1, b1, b0))
+        for loop, uv in zip(f.loops, ((0.0, va), (1.0, va), (1.0, vb), (0.0, vb))):
+            loop[uv_layer].uv = uv
+
+
+def _make_himalayan_deodar_proto(bpy, cc0_dir: str, name="HimalayanDeodar", height=19.0, seed=7):
+    """Feathered alpha-cutout Himalayan Deodar Cedar (~180 tris total, ZERO marshmallow blobs!)."""
+    import bmesh
+    from mathutils import Matrix, Euler
+    rng = random.Random(seed)
+    card_img = _gen_botanical_card_img(bpy, f"CardDeodar_{seed}", "deodar", seed)
+    mat_bark = make_cc0_box_mat(bpy, cc0_dir, "cliff_side", 0.55, (0.48, 0.36, 0.26), 0.96, 0.45, 0.55)
+    mat_nd = _make_card_mat(bpy, f"DeodarCard_{name}", card_img, sss=0.38)
 
     bm_t = bmesh.new()
-    bm_f = bmesh.new()
-    # Slightly curved tapered trunk (10 segments)
-    bmesh.ops.create_cone(bm_t, cap_ends=True, segments=8, radius1=0.58, radius2=0.07, depth=height,
+    bmesh.ops.create_cone(bm_t, cap_ends=True, segments=7, radius1=0.56, radius2=0.06, depth=height,
                           matrix=Matrix.Translation((0.0, 0.0, height * 0.5)))
-    # 11 drooping layered tiers of feathered bough fans (iconic Himalayan Deodar silhouette!)
-    n_tiers = 11
+    bm_f = bmesh.new()
+    uv_l = bm_f.loops.layers.uv.new("UVMap")
+    n_tiers = 10
     for ti in range(n_tiers):
-        frac = ti / (n_tiers - 1)  # 0 = lowest wide tier, 1 = spire top
-        z = height * (0.20 + frac * 0.76)
-        rad = height * (0.28 * (1.0 - frac * 0.78) + 0.03) * rng.uniform(0.92, 1.08)
-        n_boughs = 7 if frac < 0.6 else 5
-        for bi in range(n_boughs):
-            ang = (bi / n_boughs) * math.tau + ti * 0.62 + rng.uniform(-0.18, 0.18)
-            droop = math.radians(16 + (1.0 - frac) * 14)
-            # Build feathery overlapping diamond frond spray
-            for seg in (0.42, 0.72, 1.0):
-                d = rad * seg
-                bx, by = math.cos(ang) * d, math.sin(ang) * d
-                bz = z - math.sin(droop) * d * 0.55 + rng.uniform(-0.18, 0.25)
-                fw = rad * (0.46 if seg < 0.8 else 0.34) * rng.uniform(0.85, 1.15)
-                fl = rad * 0.52
-                ft = 0.42 + (1.0 - frac) * 0.28
-                rot = Euler((rng.uniform(-0.18, 0.25) - droop * 0.35, rng.uniform(-0.18, 0.18), ang)).to_matrix().to_4x4()
-                bmesh.ops.create_icosphere(
-                    bm_f, subdivisions=1, radius=1.0,
-                    matrix=Matrix.Translation((bx, by, bz)) @ rot @ Matrix.Diagonal((fl, fw, ft, 1.0))
-                )
-    # Spire crown tuft
-    bmesh.ops.create_icosphere(bm_f, subdivisions=1, radius=0.95,
-                               matrix=Matrix.Translation((0.0, 0.0, height * 0.99)) @ Matrix.Diagonal((0.9, 0.9, 1.8, 1.0)))
+        frac = ti / (n_tiers - 1)
+        z = height * (0.20 + frac * 0.74)
+        span = height * (0.34 * (1.0 - frac * 0.78) + 0.05)
+        n_b = 6 if frac < 0.65 else 4
+        for bi in range(n_b):
+            ang = (bi / n_b) * math.tau + ti * 0.71 + rng.uniform(-0.2, 0.2)
+            droop = math.radians(-18 + frac * 22 + rng.uniform(-6, 6))
+            roll = math.radians(rng.uniform(-16, 16))
+            m = Matrix.Translation((0.0, 0.0, z)) @ Euler((droop, roll, ang)).to_matrix().to_4x4()
+            _add_card(bm_f, uv_l, m, span * 0.95, span * 1.15, bend=-0.16)
+    # Crossed crown spire cards
+    for ang in (0.0, math.pi * 0.5):
+        m = Matrix.Translation((0.0, 0.0, height * 0.86)) @ Euler((math.radians(82), 0.0, ang)).to_matrix().to_4x4()
+        _add_card(bm_f, uv_l, m, 3.2, 4.2, bend=0.04)
 
     me_t = bpy.data.meshes.new(f"{name}_Trunk")
     bm_t.normal_update(); bm_t.to_mesh(me_t); bm_t.free()
@@ -747,62 +844,43 @@ def _make_himalayan_deodar_proto(bpy, cc0_dir: str, name="HimalayanDeodar", heig
     ob_f = bpy.data.objects.new(f"{name}_Needles", me_f); ob_f.data.materials.append(mat_nd)
     ob_f.hide_render = True; ob_f.hide_viewport = True
     bpy.context.scene.collection.objects.link(ob_f)
-    print(f"  [DEODAR] {name}: trunk={len(me_t.polygons)} + needles={len(me_f.polygons)} tris", flush=True)
+    print(f"  [DEODAR CARD] {name}: trunk={len(me_t.polygons)} + cards={len(me_f.polygons)} faces", flush=True)
     return [ob_t, ob_f]
 
 
 def _make_broadleaf_proto(bpy, cc0_dir: str, name="MountainOak", height=13.5, seed=19):
-    """Lush organic broadleaf Himalayan oak/maple w/ branching trunk & layered leafy crown + SSS!"""
+    """Feathered alpha-cutout Himalayan Broadleaf Oak (~160 faces, ZERO balloon spheres!)."""
     import bmesh
     from mathutils import Matrix, Euler
     rng = random.Random(seed)
-    mat_bark = make_cc0_box_mat(bpy, cc0_dir, "cliff_side", 0.55, (0.50, 0.39, 0.30), 0.96, 0.45, 0.55)
-    mat_lf = bpy.data.materials.new(f"OakLeaves_{name}")
-    mat_lf.use_nodes = True
-    nt = mat_lf.node_tree
-    nt.nodes.clear()
-    out = nt.nodes.new("ShaderNodeOutputMaterial")
-    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
-    nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
-    gp = _find_tex(cc0_dir, "leafy_grass", "Diffuse")
-    if gp:
-        tc = nt.nodes.new("ShaderNodeTexCoord")
-        mp = nt.nodes.new("ShaderNodeMapping")
-        mp.inputs["Scale"].default_value = (1.8, 1.8, 1.8)
-        im = nt.nodes.new("ShaderNodeTexImage")
-        im.image = bpy.data.images.load(gp, check_existing=True)
-        im.projection = "BOX"
-        hsv = nt.nodes.new("ShaderNodeHueSaturation")
-        # Mix lush emerald greens + subtle warm golden-olive Himalayan maple hints!
-        hsv.inputs["Hue"].default_value = 0.48 if seed % 3 != 0 else 0.43
-        hsv.inputs["Saturation"].default_value = 1.25
-        hsv.inputs["Value"].default_value = 0.85
-        nt.links.new(tc.outputs["Object"], mp.inputs["Vector"])
-        nt.links.new(mp.outputs["Vector"], im.inputs["Vector"])
-        nt.links.new(im.outputs["Color"], hsv.inputs["Color"])
-        nt.links.new(hsv.outputs["Color"], bsdf.inputs["Base Color"])
-    bsdf.inputs["Roughness"].default_value = 0.58
-    if "Subsurface Weight" in bsdf.inputs:
-        bsdf.inputs["Subsurface Weight"].default_value = 0.48
+    card_img = _gen_botanical_card_img(bpy, f"CardOak_{seed}", "oak", seed)
+    mat_bark = make_cc0_box_mat(bpy, cc0_dir, "cliff_side", 0.55, (0.45, 0.35, 0.26), 0.96, 0.45, 0.55)
+    mat_lf = _make_card_mat(bpy, f"OakCard_{name}", card_img, sss=0.46)
 
     bm_t = bmesh.new()
     bm_f = bmesh.new()
-    bmesh.ops.create_cone(bm_t, cap_ends=True, segments=8, radius1=0.62, radius2=0.22, depth=height * 0.58,
-                          matrix=Matrix.Translation((0.0, 0.0, height * 0.29)))
+    uv_l = bm_f.loops.layers.uv.new("UVMap")
+    bmesh.ops.create_cone(bm_t, cap_ends=True, segments=7, radius1=0.58, radius2=0.20, depth=height * 0.56,
+                          matrix=Matrix.Translation((0.0, 0.0, height * 0.28)))
     for bi in range(6):
         ang = (bi / 6) * math.tau + rng.uniform(-0.25, 0.25)
-        tilt = math.radians(rng.uniform(28, 48))
-        blen = height * rng.uniform(0.32, 0.44)
+        tilt = math.radians(rng.uniform(28, 46))
+        blen = height * rng.uniform(0.30, 0.42)
         rot = Euler((tilt, 0.0, ang)).to_matrix().to_4x4()
-        bmesh.ops.create_cone(bm_t, cap_ends=True, segments=6, radius1=0.22, radius2=0.06, depth=blen,
-                              matrix=Matrix.Translation((0, 0, height * 0.52)) @ rot @ Matrix.Translation((0, 0, blen * 0.5)))
-        tip = rot @ Matrix.Translation((0, 0, blen * 0.92))
-        tx, ty, tz = tip.translation.x, tip.translation.y, tip.translation.z + height * 0.52
-        for _ in range(4):
-            ox, oy, oz = rng.uniform(-1.6, 1.6), rng.uniform(-1.6, 1.6), rng.uniform(-0.8, 1.4)
-            rx, ry, rz = rng.uniform(1.6, 2.7), rng.uniform(1.5, 2.6), rng.uniform(1.0, 1.8)
-            bmesh.ops.create_icosphere(bm_f, subdivisions=2, radius=1.0,
-                                       matrix=Matrix.Translation((tx + ox, ty + oy, tz + oz)) @ Matrix.Diagonal((rx, ry, rz, 1.0)))
+        bmesh.ops.create_cone(bm_t, cap_ends=True, segments=5, radius1=0.20, radius2=0.05, depth=blen,
+                              matrix=Matrix.Translation((0, 0, height * 0.50)) @ rot @ Matrix.Translation((0, 0, blen * 0.5)))
+        tip = rot @ Matrix.Translation((0, 0, blen * 0.85))
+        tx, ty, tz = tip.translation.x, tip.translation.y, tip.translation.z + height * 0.50
+        for ci in range(4):
+            ca = ang + ci * 1.57 + rng.uniform(-0.3, 0.3)
+            cp = math.radians(rng.uniform(18, 62))
+            m = Matrix.Translation((tx, ty, tz)) @ Euler((cp, rng.uniform(-0.4, 0.4), ca)).to_matrix().to_4x4()
+            _add_card(bm_f, uv_l, m, rng.uniform(4.2, 6.2), rng.uniform(4.2, 6.0), bend=0.14)
+    # Central crown cards
+    for ca in (0.0, 1.05, 2.1):
+        m = Matrix.Translation((0, 0, height * 0.72)) @ Euler((math.radians(48), 0, ca)).to_matrix().to_4x4()
+        _add_card(bm_f, uv_l, m, 6.5, 6.2, bend=0.16)
+
     me_t = bpy.data.meshes.new(f"{name}_Trunk")
     bm_t.normal_update(); bm_t.to_mesh(me_t); bm_t.free()
     for p in me_t.polygons: p.use_smooth = True
@@ -815,7 +893,7 @@ def _make_broadleaf_proto(bpy, cc0_dir: str, name="MountainOak", height=13.5, se
     ob_f = bpy.data.objects.new(f"{name}_Leaves", me_f); ob_f.data.materials.append(mat_lf)
     ob_f.hide_render = True; ob_f.hide_viewport = True
     bpy.context.scene.collection.objects.link(ob_f)
-    print(f"  [OAK] {name}: trunk={len(me_t.polygons)} + leaves={len(me_f.polygons)} tris", flush=True)
+    print(f"  [OAK CARD] {name}: trunk={len(me_t.polygons)} + cards={len(me_f.polygons)} faces", flush=True)
     return [ob_t, ob_f]
 
 
@@ -847,12 +925,21 @@ def scatter_kingdom_flora(bpy, ts: TerrainSampler, cc0_dir: str):
     def excluded(x, zg):
         if -102 < x < 102 and -128 < zg < 52:
             return True
-        if math.hypot(x - 85, zg + 360) < 28:
+        if math.hypot(x - 85, zg + 360) < 34:
             return True
         if 96 < x < 230 and 228 < zg < 335:
             return True
         if 150 < x < 260 and -36 < zg < -4:
             return True
+        # Clear camera sightline bubbles (Blender Y = -z_godot -> z_godot = -cam_y)
+        for cam_x, cam_zg, r in (
+            (-340, -295, 34),  # lake camera
+            (206, 98, 22),     # bridge camera
+            (156, -296, 36),   # temple camera
+            (98, 172, 34),     # fortress camera
+        ):
+            if math.hypot(x - cam_x, zg - cam_zg) < r:
+                return True
         return False
 
     counts = {"trees": 0, "shrubs_ferns": 0, "grass": 0, "rocks": 0}
@@ -1069,12 +1156,18 @@ def main():
                 o.data.materials.append(mat_ter)
     bg_glb = os.path.join(v2, "backdrop_peaks.glb")
     if os.path.exists(bg_glb):
+        # Smooth deep blue-slate misty mountain material (zero banding on distant peaks!)
+        mat_peaks = bpy.data.materials.new("MistyBackdropPeaks")
+        mat_peaks.use_nodes = True
+        pb = mat_peaks.node_tree.nodes.get("Principled BSDF")
+        pb.inputs["Base Color"].default_value = (0.14, 0.21, 0.27, 1.0)
+        pb.inputs["Roughness"].default_value = 0.96
         before = set(bpy.data.objects)
         bpy.ops.import_scene.gltf(filepath=bg_glb)
         for o in set(bpy.data.objects) - before:
             if o.type == "MESH":
                 o.data.materials.clear()
-                o.data.materials.append(mat_ter)
+                o.data.materials.append(mat_peaks)
     for wp in sorted(glob.glob(os.path.join(v2, "water", "*.glb"))):
         is_f = os.path.basename(wp).endswith("falls.glb")
         before = set(bpy.data.objects)
@@ -1118,10 +1211,10 @@ def main():
 
     # 4. Render hero shots! (Blender Z-up: X, -Z_godot, Y_godot)
     shots = {
-        "lake":     ((-346, 290, 356),  (-262, 425, 340), 26.0, 155.0, 5.0),
+        "lake":     ((-340, 295, 360),  (-262, 425, 340), 26.0, 155.0, 5.0),
         "bridge":   ((206, -98, 224),   (205, 18, 218),   26.0, 118.0, 4.5),
-        "temple":   ((156, 296, 392),   (85, 360, 384),   32.0, 108.0, 3.6),
-        "fortress": ((98, -172, 326),   (0, 40, 290),     28.0, 210.0, 4.5),
+        "temple":   ((158, 286, 404),   (85, 360, 392),   30.0, 112.0, 4.0),
+        "fortress": ((118, -198, 342),  (0, 40, 288),     26.0, 240.0, 5.0),
         "aerial":   ((-280, -520, 540), (35, 70, 240),    26.0, 620.0, 6.4),
     }
     os.makedirs(args.out_dir, exist_ok=True)
