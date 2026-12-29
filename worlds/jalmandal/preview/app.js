@@ -489,7 +489,8 @@ async function getModel(name) {
     root.traverse(o => {
       if (!o.isMesh) return;
       const m = o.material;
-      m.envMapIntensity = 0.95;
+      const isMetal = m.name === 'bronze' || m.name === 'bronze_gold' || m.name === 'iron';
+      m.envMapIntensity = isMetal ? 0.72 : 0.24;
       if (GLOW[m.name]) {
         m.emissiveIntensity = GLOW[m.name];
         m.userData.baseGlow = GLOW[m.name];
@@ -502,8 +503,8 @@ async function getModel(name) {
         else if (m.name === 'lotus_petal_outer') { m.emissive.set('#3c5e7c'); m.emissiveIntensity = 0.42; }
         else { m.emissiveIntensity = 0.3; }
       }
-      if (m.aoMap) m.aoMapIntensity = 0.9;
-      if (m.normalMap) m.normalScale.set(1.1, 1.1);
+      if (m.aoMap) m.aoMapIntensity = 1.45;
+      if (m.normalMap) m.normalScale.set(1.60, 1.60);
       if (FOLIAGE_WIND[m.name]) {
         patchWind(m, FOLIAGE_WIND[m.name][0], FOLIAGE_WIND[m.name][1], false);
         m.alphaTest = Math.max(0.32, m.alphaTest || 0);
@@ -511,26 +512,38 @@ async function getModel(name) {
         o.castShadow = false;
       } else {
         o.castShadow = !MINQ;
-        // Procedural wetline & algae stain shader for submerged/abandoned architecture & colossal statues
+        // Procedural weathering (grime streaks, lichen, micro-roughness) + realistic matte wetline
         if (!GLOW[m.name] && !m.userData.wetPatched) {
           m.userData.wetPatched = true;
+          const keepMetal = isMetal ? 1.0 : 0.0;
           m.onBeforeCompile = (sh) => {
+            sh.uniforms.uIsMetal = { value: keepMetal };
             sh.vertexShader = 'varying vec3 vWetP;\n' + sh.vertexShader.replace(
               '#include <begin_vertex>',
               '#include <begin_vertex>\n  vWetP = (modelMatrix * vec4(transformed, 1.0)).xyz;'
             );
-            sh.fragmentShader = 'varying vec3 vWetP;\n' + sh.fragmentShader
+            sh.fragmentShader = 'varying vec3 vWetP; uniform float uIsMetal;\n' + sh.fragmentShader
               .replace('#include <map_fragment>', `#include <map_fragment>
                 float wn = sin(vWetP.x * 0.41 + sin(vWetP.z * 0.37) * 1.4) * cos(vWetP.z * 0.43) * 0.32;
-                float damp = 1.0 - smoothstep(-0.15, 1.55 + wn, vWetP.y);
+                float streak = 0.5 + 0.5 * sin(vWetP.x * 1.9 + vWetP.z * 1.7 + sin(vWetP.y * 0.35) * 1.6);
+                float macro = 0.5 + 0.5 * sin(vWetP.x * 0.23 - vWetP.z * 0.19) * cos(vWetP.y * 0.29 + 0.8);
+                float grit = 0.5 + 0.5 * sin(vWetP.x * 7.3 + vWetP.y * 6.7 + vWetP.z * 7.1);
+                float grime = smoothstep(0.45, 0.92, streak * 0.65 + macro * 0.35) * (1.0 - uIsMetal * 0.65);
+                diffuseColor.rgb *= mix(1.0, 0.78 + 0.10 * grit, grime * 0.55);
+                float lich = smoothstep(0.66, 0.92, macro * 0.7 + grit * 0.3) * smoothstep(0.6, 5.5, vWetP.y) * (1.0 - uIsMetal);
+                diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.76, 0.90, 0.72), lich * 0.42);
+                float damp = 1.0 - smoothstep(-0.15, 1.45 + wn, vWetP.y);
                 float sub = 1.0 - smoothstep(-0.8, 0.05, vWetP.y);
-                diffuseColor.rgb *= mix(1.0, 0.48, damp);
-                diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.62, 0.90, 0.78), damp * 0.58);
-                diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.38, 0.66, 0.70), sub * 0.65);`)
+                diffuseColor.rgb *= mix(1.0, 0.54, damp);
+                diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.66, 0.88, 0.76), damp * 0.52);
+                diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.40, 0.66, 0.70), sub * 0.60);`)
               .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
                 float wnR = sin(vWetP.x * 0.41) * cos(vWetP.z * 0.43) * 0.32;
-                float dampR = 1.0 - smoothstep(-0.15, 1.45 + wnR, vWetP.y);
-                roughnessFactor = mix(roughnessFactor, 0.24, dampR * 0.85);`);
+                float rGrit = (sin(vWetP.x * 6.1 + vWetP.y * 5.7 + vWetP.z * 6.3) * 0.5 + 0.5 - 0.5) * 0.12;
+                float dampR = 1.0 - smoothstep(-0.15, 1.35 + wnR, vWetP.y);
+                roughnessFactor = mix(max(roughnessFactor, 0.74) + rGrit, roughnessFactor, uIsMetal);
+                roughnessFactor = mix(roughnessFactor, 0.50, dampR * 0.72 * (1.0 - uIsMetal));
+                roughnessFactor = clamp(roughnessFactor, uIsMetal > 0.5 ? 0.30 : 0.46, 0.98);`);
           };
         }
       }
@@ -663,12 +676,12 @@ async function loadTerrain() {
       if (!o.isMesh) return;
       o.receiveShadow = true; o.castShadow = isCore && !MINQ;
       const m = o.material;
-      m.metalness = 0; m.roughness = 1.0; m.envMapIntensity = 0.78;
-      if (m.aoMap) m.aoMapIntensity = 0.9;
+      m.metalness = 0; m.roughness = 1.0; m.envMapIntensity = 0.34;
+      if (m.aoMap) m.aoMapIntensity = 1.25;
       for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap']) {
         if (m[k]) { m[k].anisotropy = MAX_ANISO; m[k].needsUpdate = true; }
       }
-      if (m.normalMap) m.normalScale.set(isCore ? 1.25 : 0.75, isCore ? 1.25 : 0.75);
+      if (m.normalMap) m.normalScale.set(isCore ? 1.45 : 0.85, isCore ? 1.45 : 0.85);
       m.onBeforeCompile = (sh) => {
         sh.uniforms.uIsFar = { value: isCore ? 0.0 : 1.0 };
         sh.uniforms.uWaterY = { value: 0.0 };
@@ -697,8 +710,8 @@ async function loadTerrain() {
             float flum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
             diffuseColor.rgb = mix(diffuseColor.rgb, vec3(flum) * vec3(0.90, 0.96, 1.04), 0.22 * uIsFar);`)
           .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-            roughnessFactor = clamp(roughnessFactor, 0.02, 1.0);
-            roughnessFactor = mix(roughnessFactor, 0.14, wet * 0.92);       // wet basalt glistens at the waterline
+            roughnessFactor = clamp(roughnessFactor, 0.55, 1.0);
+            roughnessFactor = mix(roughnessFactor, 0.44, wet * 0.75);       // damp basalt sheen without glossy plastic
             roughnessFactor = clamp(roughnessFactor + 0.05 * (m2 - 0.5) - 0.10 * moss, 0.10, 1.0);
             roughnessFactor = mix(roughnessFactor, max(roughnessFactor, 0.78), uIsFar);`);
       };
@@ -1429,7 +1442,7 @@ function updateWorld(dt, t) {
   waterU.uSky.value.copy(cur.skyTop); waterU.uHor.value.copy(cur.skyHor); waterU.uFogC.value.copy(cur.fogColor);
   waterU.uRain.value = cur.rain; waterU.uFlash.value = flash;
   hemi.color.copy(cur.hemiSky); hemi.groundColor.copy(cur.hemiGnd); hemi.intensity = cur.hemiEnergy * 1.50;
-  scene.environmentIntensity = 1.95 * (0.84 + 0.16 * Math.min(1.0, cur.exposure));
+  scene.environmentIntensity = 1.18 * (0.86 + 0.14 * Math.min(1.0, cur.exposure));
   if (!scene.fog) scene.fog = new THREE.FogExp2(cur.fogColor, cur.fogDensity);
   scene.fog.color.copy(cur.fogColor); scene.fog.density = cur.fogDensity;
   sky.position.copy(camera.position);
