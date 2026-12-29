@@ -18,6 +18,7 @@ const SHADER_DIR := "res://godot/shaders/"
 
 const ChunkManager := preload("res://godot/scripts/chunk_manager.gd")
 const PlayerScript := preload("res://godot/scripts/player.gd")
+const FaunaManager := preload("res://godot/scripts/fauna_manager.gd")
 
 const BEATS := [
 	{
@@ -106,6 +107,7 @@ var water_mat: ShaderMaterial
 var waterfall_mat: ShaderMaterial
 var foliage_mat: ShaderMaterial
 var chunks: Node3D
+var fauna: Node3D
 var player: Node3D
 var cam: Camera3D
 var rain_fx: CPUParticles3D
@@ -135,6 +137,7 @@ func _ready() -> void:
 	_build_architectures()
 	_build_tier_b_hero_props()
 	_build_chhaya_cast()
+	_build_fauna()
 	_build_audio()
 	_build_player()
 	_build_rain_and_mist()
@@ -507,6 +510,14 @@ func _build_chhaya_cast() -> void:
 				break
 
 
+func _build_fauna() -> void:
+	var fm := FaunaManager.new()
+	fm.name = "FaunaManager"
+	add_child(fm)
+	fauna = fm
+	fm.call("setup", "res://assets/v2/fauna_manifest.json", Callable(self, "ground_at"))
+
+
 func _build_audio() -> void:
 	forest_audio = _make_loop_player(AUDIO_DIR + "amb_temperate_forest.wav", -11.0)
 	if forest_audio != null:
@@ -622,6 +633,8 @@ func _apply_beat(idx: int) -> void:
 	sky_mat.set_shader_parameter("fog_c", b["fog"])
 	sky_mat.set_shader_parameter("sun_dir", to_sun)
 	_rain_target = float(b["rain"])
+	if fauna != null:
+		fauna.call("set_environment_state", _rain_target > 0.5, _beat_idx >= 5)
 	_show_toast(String(b["name"]))
 
 
@@ -634,6 +647,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_apply_beat(k.keycode - KEY_1)
 		elif k.keycode == KEY_R:
 			_rain_target = 0.0 if _rain_target > 0.5 else 1.0
+			if fauna != null:
+				fauna.call("set_environment_state", _rain_target > 0.5, _beat_idx >= 5)
 			_show_toast("RAIN ON" if _rain_target > 0.5 else "RAIN OFF")
 		elif k.keycode == KEY_C:
 			_fly = not _fly

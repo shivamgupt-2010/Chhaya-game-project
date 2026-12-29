@@ -1,0 +1,19 @@
+{
+  "kingdom": "vayushikhar",
+  "birds_soar": [
+    {"species": "lammergeier", "center": [0.0, 240.0, 0.0], "radius": 180.0, "speed": 0.16, "phase": 0.0, "scale": 1.45},
+    {"species": "lammergeier", "center": [-120.0, 285.0, -140.0], "radius": 150.0, "speed": 0.14, "phase": 3.0, "scale": 1.5},
+    {"species": "cloud_butterfly", "center": [18.0, 125.0, 24.0], "radius": 16.0, "speed": 0.65, "phase": 0.4, "scale": 1.6}
+  ],
+  "mammals": [
+    {"species": "himalayan_yak", "pos": [-85.0, 140.0, 65.0], "ry": -0.6, "scale": 1.05},
+    {"species": "himalayan_yak", "pos": [-78.0, 140.0, 72.0], "ry": -0.2, "scale": 0.95},
+    {"species": "mountain_bharal", "pos": [110.0, 165.0, -45.0], "ry": 2.1, "scale": 1.0}
+  ],
+  "swimmers": [],
+  "firefly_zones": [],
+  "call_emitters": [
+    {"file": "call_eagle_cry.wav", "pos": [0.0, 210.0, 0.0], "dist": 320.0, "interval": 22.0, "vol_db": -6.0},
+    {"file": "call_yak_grunt.wav", "pos": [-85.0, 142.0, 65.0], "dist": 120.0, "interval": 20.0, "vol_db": -9.0}
+  ]
+}

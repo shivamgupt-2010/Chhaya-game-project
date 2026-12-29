@@ -1,0 +1,31 @@
+{
+  "kingdom": "dharagarh",
+  "birds_soar": [
+    {"species": "golden_eagle", "center": [205.0, 295.0, -20.0], "radius": 85.0, "speed": 0.22, "phase": 0.0, "scale": 1.3},
+    {"species": "golden_eagle", "center": [0.0, 345.0, -40.0], "radius": 115.0, "speed": 0.18, "phase": 2.1, "scale": 1.4},
+    {"species": "golden_eagle", "center": [445.0, 468.0, -355.0], "radius": 95.0, "speed": 0.20, "phase": 4.2, "scale": 1.3},
+    {"species": "mountain_crow", "center": [0.0, 304.0, -15.0], "radius": 38.0, "speed": 0.45, "phase": 1.0, "scale": 1.1},
+    {"species": "mountain_crow", "center": [168.0, 192.0, 268.0], "radius": 44.0, "speed": 0.42, "phase": 3.2, "scale": 1.0},
+    {"species": "himalayan_monal", "center": [85.0, 392.0, -350.0], "radius": 32.0, "speed": 0.36, "phase": 0.5, "scale": 1.2}
+  ],
+  "mammals": [
+    {"species": "deer_kakar", "pos": [-240.0, 281.0, -195.0], "ry": 0.6, "scale": 1.0},
+    {"species": "deer_kakar", "pos": [-244.0, 281.0, -199.0], "ry": 1.1, "scale": 0.9},
+    {"species": "deer_kakar", "pos": [-210.0, 342.0, -315.0], "ry": -0.4, "scale": 1.05},
+    {"species": "mountain_bharal", "pos": [482.0, 392.0, 75.0], "ry": -1.2, "scale": 1.0},
+    {"species": "mountain_bharal", "pos": [488.0, 392.0, 82.0], "ry": -0.9, "scale": 0.95},
+    {"species": "snow_leopard", "pos": [432.0, 410.0, -370.0], "ry": 2.4, "scale": 1.05}
+  ],
+  "swimmers": [
+    {"species": "snow_trout", "center": [-290.0, 338.8, -370.0], "count": 14, "radius": 28.0, "speed": 0.32, "scale": 1.2},
+    {"species": "snow_trout", "center": [288.0, 141.0, 278.0], "count": 10, "radius": 10.0, "speed": 0.42, "scale": 1.0}
+  ],
+  "firefly_zones": [[-245.0, 342.0, -340.0], [168.0, 166.0, 268.0]],
+  "call_emitters": [
+    {"file": "call_eagle_cry.wav", "pos": [205.0, 290.0, -20.0], "dist": 260.0, "interval": 18.0, "vol_db": -6.0},
+    {"file": "call_crow_caw.wav", "pos": [0.0, 295.0, 48.0], "dist": 130.0, "interval": 14.0, "vol_db": -10.0},
+    {"file": "call_monal_whistle.wav", "pos": [85.0, 378.0, -355.0], "dist": 140.0, "interval": 16.0, "vol_db": -9.0},
+    {"file": "call_deer_bark.wav", "pos": [-240.0, 283.0, -195.0], "dist": 130.0, "interval": 22.0, "vol_db": -11.0},
+    {"file": "call_mountain_howl.wav", "pos": [445.0, 415.0, -355.0], "dist": 300.0, "interval": 36.0, "vol_db": -12.0}
+  ]
+}
