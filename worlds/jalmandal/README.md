@@ -1,61 +1,42 @@
-# CHHAYA — Jalmandal: The Water Kingdom
+# CHHAYA — Jalmandal: The Drowned Sacred Kingdom (`2,100 × 2,100 m` Open World)
 
-Stylised-cinematic 3D world map for **CHHAYA: The Lore of Ashes** — a drowned caldera-lake temple city set across eight weather beats from blue hour to monsoon storm and drowned eclipse.
+Open-world **`2,100 × 2,100 m` (`4.41 km²`)** Hindu-mythological sacred lake kingdom for **CHHAYA: The Lore of Ashes** — streaming across **`7×7 = 49` seamless terrain chunks**, surrounded by **`±2,200 m`** misty Himalayan mountain ridges, flooded temples, broken abandoned ruins, colossal deities, drivable boat traversal, and **8 Memory Pool** fast-travel waypoints.
 
-## Highlights
-- **Landmarks & Walkable Interiors**: 5-tier **Jal Mahal** (paved arcaded halls, inner lit haveli rooms, wing shrines, hanging lamps), **Great Ghats**, **Causeway of Bells**, **Arrival Terrace & Torana** with rigged Guardian (`guardian.glb`, 22 joints, 9 animations), **Lotus Sanctum** (floating orb + rune monoliths), **Sunken Shikhara** (hollow garbhagriha), **Drowned Bazaar** (open stalls with counters, shelves, wares, lamps), **Aqueduct Mill** (hollow mill house, water wheels, sluices), **NW Outlook**, and **two Cliff Villages** (hollow plaster houses, ajar doors, hearths, lamps).
-- **Natural Vegetation**: Procedural foliage atlases (`foliage_v2.py`) + Shapespark leaf/plant atlases (`sp_atlases.py`) across 20 scatter layers: mangroves, cypress, weeping willows, broadleaf trees, shrubs, flowering shrubs, herb clumps, tall grass, daisy patches, ferns, reeds, lotus pads/flowers, hanging vines, boulders, cliff spires, driftwood, and rim forests. Causeway corridor is kept clear of trees and tall shrubs.
-- **Atmosphere & Lighting**: Heavy half-res SSAO + blur, PMREM IBL per beat, height-aware exponential fog, custom water shader (depth map, caustics, foam, rain rings, fresnel), tilted cliff waterfalls draping the measured rock faces, mist banks, god-rays, animated flame/ember/firefly/rain particles (static brazier flame cones removed), crisp non-blown moon/sun disc, and 8 cross-fading beats (A–H).
-- **Engine Support**: Playable Three.js r170 browser preview **and** a lint-clean Godot 4.5 Mobile project (`project.godot`, `godot/Main.tscn`).
+## Scale & Layout
+- **Playable area:** **2,100 × 2,100 m** (`4.41 km²`, **49× larger** than the original `300×300 m` core), divided into **49 streaming `300×300 m` chunks** (`assets/terrain/chunks/chunk_r_c.glb`) sharing a single baked world megatexture and `512²` bathymetry depth map (`lake_depth.png`).
+- **Outer mountain backdrop:** `±2,200 m` (`4.4 × 4.4 km²`) with exact edge snapping at `±1,050 m` (zero seam gaps).
+- **Elevation range:** `−14.16 m` (flooded Chand-Baori stepwell floor) to **`+267.55 m`** (caldera peaks).
 
-## Quick Start
+## Colossal Hindu Sacred Monuments & Districts
+1. **Varunesh Gorge (North, `113.5 m`):** Seated Lord of Waters carved into the canyon massif, flanked by twin `58 m` cliff waterfalls pouring into a deep plunge lagoon.
+2. **Mahadwara Twin Gopurams (South, `92.2 m`):** Monumental broken Dravidian gateway towers framing the southern sea-causeway axis.
+3. **Sheshanaga Sanctum (NW, `60 m` span):** Seven coiled hooded Naga arches spiraling over dark Naga Sarovar around a glowing black-stone lingam shrine.
+4. **Surya / Vishnu Standing Colossus (NE, `81.9 m`):** Leaning `6°`, waist-deep in water with cracked raised solar disc.
+5. **Giant Makara / Nandi Guardians (`36.2 m` pair):** Flanking the shattered southern sea-causeway.
+6. **Kurma Island (SW, `90 m` plinth):** Terraced turtle island crowned by a broken circular **Sudarshan Chakra** mandapa.
+7. **Broken Trishul & Shankha Arch (W, `54.1 m`):** Fallen bronze-patina Trishul leaning against a shattered stone arch in turquoise shallows.
+8. **Flooded Chand-Baori Grand Stepwell (SE, `92 × 91 m`):** Stepped geometric crater plunging to `−14 m` into an emerald Memory Pool.
+9. **Broken Ratha Chariot Pavilion (E):** Monumental `10 m` Konark-style carved stone wheels half-dipped in shallows.
+10. **Central Flooded Citadel (`300 × 300 m`):** Existing **Jal Mahal** (flooded court & interiors), **Great Ghats** (half-submerged steps), **Causeway of Bells**, **Drowned Bazaar** (flooded stalls & interiors), **Sunken Shikhara** (tilted & submerged), **Aqueduct Mill**, **Lotus Sanctum**, **Arrival Terrace** (grounded rigged Guardian), and **2 Cliff Villages**.
 
-### Browser Preview (Three.js r170)
-```bash
-cd /storage/emulated/0/JALMANDAL
-python3 preview/serve.py 8766
-```
-Open `http://127.0.0.1:8766/preview/index.html`
-
-- **Move:** `WASD` / Arrow keys · `Shift` sprint · click/drag to look
-- **Weather beats:** keys `1`–`8` (A Blue Hour → H Drowned Eclipse) · `T` auto-beat
-- **Other:** `F` toggle player lamp · `V` lake fly-through
-- **QA shot mode:** `?shot=1&shotName=palace_hero&w=1280&h=720`
-
-### Godot 4.5 (Mobile Renderer)
-Open `project.godot` in Godot 4.5 and run `godot/Main.tscn`.
-- **Move:** `WASD` / Arrows · `Shift` sprint · Right-click to capture mouse
-- **Controls:** `1`–`8` weather beats · `0` auto-beat cycle · `F` lamp · `F3` FPS/draw calls
-
-> **Note:** Godot scripts pass `gdformat` and `gdlint` cleanly, but have not been run inside the Godot editor on this device (no Godot binary on PATH).
-
-## Folder Map
-```text
-JALMANDAL/
-├── project.godot          # Godot 4.5 Mobile config
-├── godot/                 # Main.tscn, scripts/, shaders/
-├── assets/
-│   ├── models/            # 54 GLBs (landmarks, interiors, flora, guardian, wheel)
-│   ├── terrain/           # terrain_core/far.glb, baked maps, height_core.bin, lake_depth.png
-│   ├── foliage/           # 9 foliage_v2 + 5 Shapespark atlases
-│   ├── textures/          # Prop PBR sets + world water/mist/caustic maps
-│   └── world.json         # Props, lights, colliders, decks, falls, wheels, zones, scatter
-├── pipeline/              # Python procedural builders (.gdignore)
-└── preview/               # Three.js r170 preview, serve.py, QA shots (.gdignore)
-```
+## Controls
+- **Browser Preview (`python3 preview/serve.py 8766` → `http://127.0.0.1:8766/preview/index.html`):**
+  - `WASD` / Arrows move · `Shift` sprint · click/drag look
+  - **`B`:** Toggle **Boat mode** (`15 m/s` / `26 m/s` sprint across the full `2.1 × 2.1 km` lake!)
+  - **`M`:** Warp through all **8 Memory Pools** (fast-travel between sacred districts)
+  - `1`–`8`: Weather beats `A–H` · `T`: auto-beat · `F`: lamp · `V`: fly-through
+- **Godot 4.5 Mobile (`project.godot` → `godot/Main.tscn`):**
+  - `WASD` move · `Shift` sprint · **`B`** Boat mode · **`M`** Memory Pools · `1`–`8` beats · `0` auto-beat · `F` lamp · `F3` FPS/draw calls
+  - *Lint-clean (`gdformat` + `gdlint`: 0 problems); not executed inside the Godot editor on this device (no Godot binary on PATH).*
 
 ## Rebuild Commands
 ```bash
-python3 pipeline/build_palace.py          # Jal Mahal, ghats, sanctum
-python3 pipeline/build_landmarks.py       # causeway, arrival, sunken
-python3 pipeline/build_town.py            # bazaar, mill, outlook
-python3 pipeline/build_props.py           # village houses, props, braziers
-python3 pipeline/build_flora.py           # trees, shrubs, grass, daisies, vines, rocks
-python3 pipeline/build_world.py           # regenerate assets/world.json
+python3 pipeline/build_chunks.py          # 49 terrain chunks + terrain_far + 2.1km maps
+python3 pipeline/build_colossi.py         # 16 colossal Hindu monuments & ruin GLBs
+python3 pipeline/build_world.py           # central citadel world.json
+python3 pipeline/extend_open_world.py     # expand to 2.1x2.1 km, submerge, ruins, flora
 ```
 
-## Credits & Licences
-- Procedural geometry, shaders, foliage atlases, and world layout generated locally for **CHHAYA: The Lore of Ashes** (`Made with ShivAI`).
+## Credits
+- Procedural geometry, ruin kit, shaders, foliage atlases, and world architecture generated for **CHHAYA: The Lore of Ashes** (`Made with ShivAI`).
 - Three.js r170 (MIT) bundled locally in `preview/libs/`.
-- Base surface PBR sets derived from CC0 textures and Shapespark foliage atlases.
-- No paid assets or untrusted model checkpoints.

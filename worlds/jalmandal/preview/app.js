@@ -75,7 +75,7 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 $('#app').appendChild(renderer.domElement);
 const MAX_ANISO = Math.min(16, renderer.capabilities.getMaxAnisotropy() || 4);
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(66, (FIX_W && FIX_H) ? FIX_W / FIX_H : window.innerWidth / window.innerHeight, 0.08, 3400);
+const camera = new THREE.PerspectiveCamera(66, (FIX_W && FIX_H) ? FIX_W / FIX_H : window.innerWidth / window.innerHeight, 0.08, 5200);
 window.__T = { THREE, scene, camera, renderer };
 
 // ------------------------------------------------------------------ post-processing (HDR target + heavy multi-tap SSAO + ACES grade/vignette/grain)
@@ -244,29 +244,29 @@ function tex(url, { srgb = true, repeat = null, flipY = true } = {}) {
 
 // ------------------------------------------------------------------ world beats A..H (blue-hour weather states)
 const STATES = {
-  A: { name: 'A — BLUE HOUR · ARRIVAL', sunEl: 9, sunAz: 256, sunColor: '#ffc08a', sunEnergy: 3.10, skyTop: '#0e244c', skyHor: '#d8ad84', fogColor: '#3d536f', fogDensity: 0.00195,
-       hemiSky: '#6a92c4', hemiGnd: '#3b342e', hemiEnergy: 1.24, wind: 0.28, gust: 0.20, exposure: 1.18, rain: 0.0, fireflies: 0.30, stars: 0.45, glow: 1.0, halo: 0.85, rays: 0.22, mist: 0.42, lightning: 0,
+  A: { name: 'A — BLUE HOUR · ARRIVAL', sunEl: 11, sunAz: 256, sunColor: '#ffc08a', sunEnergy: 3.15, skyTop: '#0e244c', skyHor: '#d8ad84', fogColor: '#3d536f', fogDensity: 0.00095,
+       hemiSky: '#6a92c4', hemiGnd: '#3e3832', hemiEnergy: 1.28, wind: 0.28, gust: 0.20, exposure: 1.18, rain: 0.0, fireflies: 0.30, stars: 0.45, glow: 1.0, halo: 0.85, rays: 0.24, mist: 0.42, lightning: 0,
        grade: [0.97, 1.0, 1.05], sat: 1.06, contrast: 1.04, tint: [0.96, 1.0, 1.04] },
-  B: { name: 'B — LANTERN DUSK', sunEl: 6, sunAz: 264, sunColor: '#ffaa76', sunEnergy: 2.75, skyTop: '#122242', skyHor: '#e2ab7e', fogColor: '#464e66', fogDensity: 0.0023,
-       hemiSky: '#7088b8', hemiGnd: '#42372c', hemiEnergy: 1.16, wind: 0.36, gust: 0.26, exposure: 1.20, rain: 0.0, fireflies: 0.75, stars: 0.55, glow: 1.15, halo: 1.05, rays: 0.24, mist: 0.50, lightning: 0,
+  B: { name: 'B — LANTERN DUSK', sunEl: 7, sunAz: 264, sunColor: '#ffaa76', sunEnergy: 2.80, skyTop: '#122242', skyHor: '#e2ab7e', fogColor: '#464e66', fogDensity: 0.00110,
+       hemiSky: '#7088b8', hemiGnd: '#42372c', hemiEnergy: 1.18, wind: 0.36, gust: 0.26, exposure: 1.20, rain: 0.0, fireflies: 0.75, stars: 0.55, glow: 1.15, halo: 1.05, rays: 0.24, mist: 0.50, lightning: 0,
        grade: [1.0, 0.995, 1.02], sat: 1.08, contrast: 1.05, tint: [1.0, 0.99, 1.02] },
-  C: { name: 'C — MONSOON DRIZZLE', sunEl: 17, sunAz: 248, sunColor: '#c4d3e6', sunEnergy: 2.15, skyTop: '#203248', skyHor: '#889db0', fogColor: '#55697b', fogDensity: 0.0036,
-       hemiSky: '#7f9cb8', hemiGnd: '#384046', hemiEnergy: 1.20, wind: 0.72, gust: 0.55, exposure: 1.14, rain: 0.48, fireflies: 0.0, stars: 0.0, glow: 1.25, halo: 1.15, rays: 0.12, mist: 0.78, lightning: 0,
+  C: { name: 'C — MONSOON DRIZZLE', sunEl: 18, sunAz: 248, sunColor: '#c4d3e6', sunEnergy: 2.25, skyTop: '#203248', skyHor: '#889db0', fogColor: '#55697b', fogDensity: 0.00145,
+       hemiSky: '#7f9cb8', hemiGnd: '#3c444a', hemiEnergy: 1.24, wind: 0.72, gust: 0.55, exposure: 1.15, rain: 0.48, fireflies: 0.0, stars: 0.0, glow: 1.25, halo: 1.15, rays: 0.14, mist: 0.72, lightning: 0,
        grade: [0.96, 1.0, 1.04], sat: 0.96, contrast: 1.03, tint: [0.96, 1.0, 1.04] },
-  D: { name: 'D — MOONRISE OVER JAL MAHAL', sunEl: 26, sunAz: 8, sunColor: '#c4dcff', sunEnergy: 3.15, skyTop: '#0b1c3a', skyHor: '#5a82b6', fogColor: '#304e70', fogDensity: 0.00175,
+  D: { name: 'D — MOONRISE OVER JAL MAHAL', sunEl: 26, sunAz: 8, sunColor: '#c4dcff', sunEnergy: 3.15, skyTop: '#0b1c3a', skyHor: '#5a82b6', fogColor: '#304e70', fogDensity: 0.00090,
        hemiSky: '#749cd0', hemiGnd: '#424f5e', hemiEnergy: 1.52, wind: 0.26, gust: 0.16, exposure: 1.26, rain: 0.0, fireflies: 1.0, stars: 0.95, glow: 1.2, halo: 1.15, rays: 0.55, mist: 0.44, lightning: 0,
        grade: [0.97, 1.0, 1.05], sat: 1.05, contrast: 1.03, tint: [0.96, 0.995, 1.05] },
-  E: { name: 'E — SANCTUM MIST', sunEl: 20, sunAz: 350, sunColor: '#c2dff4', sunEnergy: 2.45, skyTop: '#0e2238', skyHor: '#6a90a6', fogColor: '#486878', fogDensity: 0.0038,
-       hemiSky: '#7aa6bc', hemiGnd: '#2a383e', hemiEnergy: 1.24, wind: 0.20, gust: 0.10, exposure: 1.20, rain: 0.10, fireflies: 1.3, stars: 0.55, glow: 1.4, halo: 1.35, rays: 0.50, mist: 0.80, lightning: 0,
+  E: { name: 'E — SANCTUM MIST', sunEl: 20, sunAz: 350, sunColor: '#c2dff4', sunEnergy: 2.50, skyTop: '#0e2238', skyHor: '#6a90a6', fogColor: '#486878', fogDensity: 0.00140,
+       hemiSky: '#7aa6bc', hemiGnd: '#2e3c42', hemiEnergy: 1.28, wind: 0.20, gust: 0.10, exposure: 1.22, rain: 0.10, fireflies: 1.3, stars: 0.55, glow: 1.4, halo: 1.35, rays: 0.50, mist: 0.72, lightning: 0,
        grade: [0.96, 1.02, 1.04], sat: 1.07, contrast: 1.04, tint: [0.96, 1.02, 1.04] },
-  F: { name: 'F — BAZAAR NIGHT', sunEl: 38, sunAz: 36, sunColor: '#adc6f0', sunEnergy: 1.95, skyTop: '#09152b', skyHor: '#304c72', fogColor: '#223650', fogDensity: 0.0022,
-       hemiSky: '#5274a8', hemiGnd: '#342c26', hemiEnergy: 1.12, wind: 0.30, gust: 0.20, exposure: 1.26, rain: 0.0, fireflies: 0.85, stars: 1.0, glow: 1.5, halo: 1.45, rays: 0.38, mist: 0.48, lightning: 0,
+  F: { name: 'F — BAZAAR NIGHT', sunEl: 38, sunAz: 36, sunColor: '#adc6f0', sunEnergy: 2.00, skyTop: '#09152b', skyHor: '#304c72', fogColor: '#223650', fogDensity: 0.00105,
+       hemiSky: '#5274a8', hemiGnd: '#38302a', hemiEnergy: 1.16, wind: 0.30, gust: 0.20, exposure: 1.26, rain: 0.0, fireflies: 0.85, stars: 1.0, glow: 1.5, halo: 1.45, rays: 0.38, mist: 0.45, lightning: 0,
        grade: [0.99, 0.985, 1.04], sat: 1.09, contrast: 1.05, tint: [0.98, 0.98, 1.04] },
-  G: { name: 'G — STORM & SLUICE', sunEl: 20, sunAz: 238, sunColor: '#a2b6d2', sunEnergy: 1.65, skyTop: '#152234', skyHor: '#5a6c7e', fogColor: '#3f5260', fogDensity: 0.0044,
-       hemiSky: '#6884a0', hemiGnd: '#303940', hemiEnergy: 1.18, wind: 1.0, gust: 0.9, exposure: 1.20, rain: 1.0, fireflies: 0.0, stars: 0.0, glow: 1.35, halo: 1.25, rays: 0.14, mist: 0.88, lightning: 1,
+  G: { name: 'G — STORM & SLUICE', sunEl: 20, sunAz: 238, sunColor: '#a2b6d2', sunEnergy: 1.75, skyTop: '#152234', skyHor: '#5a6c7e', fogColor: '#3f5260', fogDensity: 0.00175,
+       hemiSky: '#6884a0', hemiGnd: '#343d44', hemiEnergy: 1.22, wind: 1.0, gust: 0.9, exposure: 1.22, rain: 1.0, fireflies: 0.0, stars: 0.0, glow: 1.35, halo: 1.25, rays: 0.14, mist: 0.82, lightning: 1,
        grade: [0.96, 0.995, 1.05], sat: 0.94, contrast: 1.05, tint: [0.95, 0.99, 1.05] },
-  H: { name: 'H — DROWNED ECLIPSE', sunEl: 15, sunAz: 356, sunColor: '#a2c6e8', sunEnergy: 1.45, skyTop: '#08121d', skyHor: '#254a5c', fogColor: '#1a3240', fogDensity: 0.0044,
-       hemiSky: '#46768c', hemiGnd: '#1e2c32', hemiEnergy: 1.08, wind: 0.36, gust: 0.26, exposure: 1.34, rain: 0.16, fireflies: 1.5, stars: 1.0, glow: 1.65, halo: 1.55, rays: 0.52, mist: 0.78, lightning: 0,
+  H: { name: 'H — DROWNED ECLIPSE', sunEl: 15, sunAz: 356, sunColor: '#a2c6e8', sunEnergy: 1.55, skyTop: '#08121d', skyHor: '#254a5c', fogColor: '#1a3240', fogDensity: 0.00165,
+       hemiSky: '#46768c', hemiGnd: '#223238', hemiEnergy: 1.14, wind: 0.36, gust: 0.26, exposure: 1.34, rain: 0.16, fireflies: 1.5, stars: 1.0, glow: 1.65, halo: 1.55, rays: 0.52, mist: 0.72, lightning: 0,
        grade: [0.94, 1.0, 1.05], sat: 1.09, contrast: 1.05, tint: [0.94, 1.0, 1.05] },
 };
 const COLOR_KEYS = ['sunColor', 'skyTop', 'skyHor', 'fogColor', 'hemiSky', 'hemiGnd'];
@@ -312,14 +312,14 @@ scene.add(rimLight);
 const lamp = new THREE.SpotLight('#ffd9b0', 0, 32, 0.6, 0.55, 1.3);
 lamp.position.set(0.25, -0.15, 0.1); camera.add(lamp); scene.add(camera);
 lamp.target.position.set(0, -0.1, -1); camera.add(lamp.target);
-let lampOn = false;
+let lampOn = false, boatMode = false, poolIdx = 0;
 
 const skyUniforms = {
   top: { value: new THREE.Color('#0d2145') }, hor: { value: new THREE.Color('#e8a26c') }, fogC: { value: new THREE.Color('#33465f') },
   sunDir: { value: new THREE.Vector3(0, 0.4, -1) }, sunCol: { value: new THREE.Color('#ffb078') },
   sunI: { value: 1.0 }, mist: { value: 0.2 }, uTime: { value: 0 }, uStars: { value: 0.4 }, uFlash: { value: 0 },
 };
-const sky = new THREE.Mesh(new THREE.SphereGeometry(2800, 48, 24), new THREE.ShaderMaterial({
+const sky = new THREE.Mesh(new THREE.SphereGeometry(4200, 48, 24), new THREE.ShaderMaterial({
   side: THREE.BackSide, depthWrite: false, fog: false, uniforms: skyUniforms,
   vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
   fragmentShader: `
@@ -507,7 +507,31 @@ async function getModel(name) {
         m.alphaTest = Math.max(0.32, m.alphaTest || 0);
         m.side = THREE.DoubleSide;
         o.castShadow = false;
-      } else o.castShadow = !MINQ;
+      } else {
+        o.castShadow = !MINQ;
+        // Procedural wetline & algae stain shader for submerged/abandoned architecture & colossal statues
+        if (!GLOW[m.name] && !m.userData.wetPatched) {
+          m.userData.wetPatched = true;
+          m.onBeforeCompile = (sh) => {
+            sh.vertexShader = 'varying vec3 vWetP;\n' + sh.vertexShader.replace(
+              '#include <begin_vertex>',
+              '#include <begin_vertex>\n  vWetP = (modelMatrix * vec4(transformed, 1.0)).xyz;'
+            );
+            sh.fragmentShader = 'varying vec3 vWetP;\n' + sh.fragmentShader
+              .replace('#include <map_fragment>', `#include <map_fragment>
+                float wn = sin(vWetP.x * 0.41 + sin(vWetP.z * 0.37) * 1.4) * cos(vWetP.z * 0.43) * 0.32;
+                float damp = 1.0 - smoothstep(-0.15, 1.55 + wn, vWetP.y);
+                float sub = 1.0 - smoothstep(-0.8, 0.05, vWetP.y);
+                diffuseColor.rgb *= mix(1.0, 0.48, damp);
+                diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.62, 0.90, 0.78), damp * 0.58);
+                diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.38, 0.66, 0.70), sub * 0.65);`)
+              .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+                float wnR = sin(vWetP.x * 0.41) * cos(vWetP.z * 0.43) * 0.32;
+                float dampR = 1.0 - smoothstep(-0.15, 1.45 + wnR, vWetP.y);
+                roughnessFactor = mix(roughnessFactor, 0.24, dampR * 0.85);`);
+          };
+        }
+      }
       o.receiveShadow = true;
       for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap']) {
         if (m[k]) { m[k].anisotropy = MAX_ANISO; m[k].needsUpdate = true; }
@@ -618,9 +642,21 @@ async function loadTerrain() {
   const caust = tex('/assets/textures/world/caustics.png', { srgb: false, repeat: [1, 1] });
   caust.wrapS = caust.wrapT = THREE.RepeatWrapping;
   waterU.uCaustics.value = caust;
-  const [core, far] = await Promise.all([loadGLB('/assets/terrain/terrain_core.glb'), loadGLB('/assets/terrain/terrain_far.glb')]);
-  for (const t of [core, far]) {
-    const isCore = t === core;
+  const chunkGroup = new THREE.Group();
+  let chunkMeta = [];
+  if (world.chunks) {
+    try {
+      const cj = await fetch(world.chunks).then(r => r.json());
+      chunkMeta = cj.chunks || [];
+      const loadedChunks = await Promise.all(chunkMeta.map(ch => loadGLB(ch.file).then(g => ({ ch, g }))));
+      loadedChunks.forEach(({ ch, g }) => { g.userData.chunk = ch; chunkGroup.add(g); });
+    } catch (e) { showErr(e); }
+  }
+  const coreFallback = chunkMeta.length ? chunkGroup : await loadGLB('/assets/terrain/terrain_core.glb');
+  const far = await loadGLB('/assets/terrain/terrain_far.glb');
+  window.__CHUNKS = chunkGroup;
+  for (const t of [coreFallback, far]) {
+    const isCore = t === coreFallback;
     t.traverse(o => {
       if (!o.isMesh) return;
       o.receiveShadow = true; o.castShadow = isCore && !MINQ;
@@ -667,11 +703,11 @@ async function loadTerrain() {
       m.needsUpdate = true;
     });
   }
-  scene.add(core, far);
-  terrainCore = core;
-  // lake water: custom shader — depth-graded teal body, sky fresnel, caustic shimmer, specular glint, lapping shore foam, rain rings, fog
+  scene.add(coreFallback, far);
+  terrainCore = coreFallback;
+  // lake water: full 2,100 x 2,100 m Mandala caldera basin
   waterU.uFogC.value.set(0x33465f); waterU.uHor.value.set(0xe8a26c); waterU.uSky.value.set(0x0d2145);
-  waterMesh = new THREE.Mesh(new THREE.CircleGeometry(330, 96), new THREE.ShaderMaterial({
+  waterMesh = new THREE.Mesh(new THREE.CircleGeometry(1180, 96), new THREE.ShaderMaterial({
     uniforms: waterU, fog: false, transparent: false, depthWrite: true,
     vertexShader: `varying vec3 vW; void main(){ vec4 wp = modelMatrix * vec4(position, 1.0); vW = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp; }`,
     fragmentShader: `
@@ -740,7 +776,7 @@ async function loadTerrain() {
         gl_FragColor = vec4(mix(col, uFogC, clamp(ff, 0.0, 1.0)), 1.0);
       }`,
   }));
-  waterMesh.rotation.x = -Math.PI / 2; waterMesh.position.set(0, 0.0, -10);
+  waterMesh.rotation.x = -Math.PI / 2; waterMesh.position.set(0, 0.0, 0.0);
   scene.add(waterMesh);
 }
 
@@ -775,7 +811,8 @@ function placeProp(p) {
     let yy = p.pos[1];
     if (p.snap) { const gy = groundAt(p.pos[0], p.pos[2]); if (Math.abs(gy - p.pos[1]) < 1.5) yy = gy; }
     o.position.set(p.pos[0], yy, p.pos[2]);
-    o.rotation.y = p.ry || 0;
+    o.rotation.order = 'YXZ';
+    o.rotation.set(p.rx || 0, p.ry || 0, p.rz || 0);
     o.scale.setScalar(p.s || 1);
     if (p.tag) o.userData.tag = p.tag;
     scene.add(o);
@@ -1184,7 +1221,7 @@ function updatePlayer(dt) {
     return;
   }
   const running = !!keys['shift'];
-  const sp = running ? 7.6 : 4.3;
+  const sp = boatMode ? (running ? 26.0 : 15.0) : (running ? 7.6 : 4.3);
   let mx = 0, mz = 0;
   if (keys['w'] || keys['arrowup']) mz -= 1; if (keys['s'] || keys['arrowdown']) mz += 1;
   if (keys['a'] || keys['arrowleft']) mx -= 1; if (keys['d'] || keys['arrowright']) mx += 1;
@@ -1193,17 +1230,28 @@ function updatePlayer(dt) {
   const cs = Math.cos(player.yaw), sn = Math.sin(player.yaw);
   const wx = mx * cs + mz * sn, wz = -mx * sn + mz * cs;
   const stepX = wx * sp * dt, stepZ = wz * sp * dt;
-  let nx = Math.max(-144, Math.min(144, player.x + stepX)), nz = Math.max(-154, Math.min(136, player.z + stepZ));
+  const LIM = 995;
+  let nx = Math.max(-LIM, Math.min(LIM, player.x + stepX)), nz = Math.max(-LIM, Math.min(LIM, player.z + stepZ));
+  if (boatMode) {
+    // smooth rowing across the full 2.1 x 2.1 km open water!
+    const hNext = groundAt(nx, nz);
+    if (hNext < 0.35) { player.x = nx; player.z = nz; }
+    player.y = 0.25 + Math.sin(simTime * 1.4) * 0.06;
+    player.eye = player.y + 1.85;
+    camera.position.set(player.x, player.eye, player.z);
+    camera.rotation.order = 'YXZ'; camera.rotation.y = player.yaw; camera.rotation.x = player.pitch;
+    return;
+  }
   [nx, nz] = resolveCollisions(nx, nz, player.y, 0.38);
   let s = tryMove(nx, nz, player.y);
   if (!s) {
     // slide along X or Z
-    let nx2 = Math.max(-144, Math.min(144, player.x + stepX)), nz2 = player.z;
+    let nx2 = Math.max(-LIM, Math.min(LIM, player.x + stepX)), nz2 = player.z;
     [nx2, nz2] = resolveCollisions(nx2, nz2, player.y, 0.38);
     let s2 = tryMove(nx2, nz2, player.y);
     if (s2) { nx = nx2; nz = nz2; s = s2; }
     else {
-      nx = player.x; nz = player.z + stepZ;
+      nx = player.x; nz = Math.max(-LIM, Math.min(LIM, player.z + stepZ));
       [nx, nz] = resolveCollisions(nx, nz, player.y, 0.38);
       s = tryMove(nx, nz, player.y);
       if (!s) { nx = player.x; nz = player.z; s = surfaceAt(nx, nz); }
@@ -1256,31 +1304,34 @@ function updatePlayer(dt) {
 const SHOTS = {
   arrival_hero:    { cam: [1.6, 10.65, 138.6], look: [-2.8, 9.8, 130.0], state: 'A', fov: 62 },
   gate_lake:       { cam: [0, 11.8, 135.5], look: [0, 8.8, 56], state: 'A', fov: 64 },
-  causeway:        { cam: [0, 10.8, 114], look: [0, 5.4, 52], state: 'A', fov: 64 },
-  causeway_side:   { cam: [28, 11.0, 82], look: [-1, 5.2, 74], state: 'B', fov: 58 },
-  ghats:           { cam: [0, 5.0, 56], look: [0, 6.8, 22], state: 'C', fov: 66 },
-  palace_hero:     { cam: [17, 7.5, 34], look: [-2, 15, -6], state: 'D', fov: 62 },
-  palace_front:    { cam: [0, 4.8, 44], look: [0, 15.5, -8], state: 'D', fov: 64 },
-  palace_moon:     { cam: [24, 6.4, 62], look: [0, 14.0, -10], state: 'D', fov: 58 },
-  palace_interior: { cam: [0, 4.9, 9.2], look: [0, 4.8, -13.0], state: 'B', fov: 68 },
-  aerial:          { cam: [78, 62, 96], look: [0, 6, -18], state: 'A', fov: 55 },
-  sanctum:         { cam: [13, 5.4, -70], look: [0, 5.8, -93], state: 'E', fov: 64 },
-  sanctum_wide:    { cam: [38, 14, -58], look: [0, 4.5, -92], state: 'E', fov: 60 },
-  sunken:          { cam: [-48, 6.2, -88], look: [-72, 8.8, -106], state: 'E', fov: 62 },
-  sunken_interior: { cam: [-72, 3.1, -99.2], look: [-72, 3.2, -109.5], state: 'E', fov: 66 },
-  bazaar:          { cam: [-98, 7.2, 46], look: [-74, 3.6, 22], state: 'F', fov: 62 },
-  bazaar_street:   { cam: [-87, 3.6, 25.0], look: [-64, 3.4, 24.2], state: 'F', fov: 66 },
-  bazaar_interior: { cam: [-80.0, 2.75, 37.2], look: [-80.0, 2.35, 31.0], state: 'F', fov: 66 },
-  mill:            { cam: [70, 7.4, -4], look: [90, 6.2, -26], state: 'G', fov: 62 },
-  mill_interior:   { cam: [102.8, 4.2, -7.8], look: [102.8, 4.0, -16.2], state: 'B', fov: 66 },
-  aqueduct:        { cam: [44, 15.5, -42], look: [72, 10.5, -24], state: 'G', fov: 60 },
+  causeway:        { cam: [0, 10.0, 114], look: [0, 4.6, 52], state: 'A', fov: 64 },
+  causeway_side:   { cam: [28, 11.0, 82], look: [-1, 4.2, 74], state: 'B', fov: 58 },
+  ghats:           { cam: [0, 3.6, 54], look: [0, 5.2, 18], state: 'C', fov: 66 },
+  palace_hero:     { cam: [19, 6.4, 34], look: [-2, 13.5, -6], state: 'D', fov: 62 },
+  palace_front:    { cam: [0, 3.8, 44], look: [0, 13.5, -8], state: 'D', fov: 64 },
+  palace_moon:     { cam: [24, 6.4, 62], look: [0, 13.0, -10], state: 'D', fov: 58 },
+  palace_interior: { cam: [0, 3.4, 9.2], look: [0, 3.2, -13.0], state: 'B', fov: 68 },
+  aerial:          { cam: [110, 72, 135], look: [0, 8, -30], state: 'A', fov: 56 },
+  world_overview:  { cam: [0, 620, 880], look: [0, 12, -80], state: 'A', fov: 58 },
+  varunesh:        { cam: [0, 34, -445], look: [0, 56, -660], state: 'E', fov: 56 },
+  varunesh_wide:   { cam: [190, 65, -390], look: [0, 46, -650], state: 'A', fov: 56 },
+  gopuram:         { cam: [0, 26, 470], look: [0, 44, 660], state: 'A', fov: 58 },
+  naga:            { cam: [-425, 18, -345], look: [-510, 16, -430], state: 'H', fov: 60 },
+  surya:           { cam: [410, 24, -275], look: [500, 32, -390], state: 'B', fov: 58 },
+  kurma:           { cam: [-390, 32, 275], look: [-490, 16, 380], state: 'E', fov: 58 },
+  trishul:         { cam: [-585, 16, 20], look: [-670, 22, -55], state: 'C', fov: 60 },
+  stepwell:        { cam: [460, 48, 286], look: [460, -2, 376], state: 'F', fov: 62 },
+  chariot:         { cam: [535, 12, 12], look: [580, 6, -30], state: 'G', fov: 60 },
+  makara:          { cam: [0, 16, 215], look: [0, 12, 345], state: 'A', fov: 66 },
+  sanctum:         { cam: [13, 3.8, -70], look: [0, 4.4, -93], state: 'E', fov: 64 },
+  sanctum_wide:    { cam: [38, 12, -58], look: [0, 3.2, -92], state: 'E', fov: 60 },
+  sunken:          { cam: [-48, 4.8, -88], look: [-72, 6.2, -106], state: 'E', fov: 62 },
+  bazaar_flooded:  { cam: [-96, 3.8, 42], look: [-74, 2.2, 22], state: 'F', fov: 64 },
+  sunken_submerged:{ cam: [-53, 2.8, -96], look: [-72, 4.5, -106], state: 'E', fov: 64 },
+  mill:            { cam: [70, 6.2, -4], look: [90, 4.8, -26], state: 'G', fov: 62 },
   village:         { cam: [110, 15.0, 98.2], look: [82, 13.8, 97.6], state: 'B', fov: 62 },
-  village_interior:{ cam: [86.2, 13.5, 95.8], look: [87.4, 13.4, 89.2], state: 'B', fov: 66 },
   outlook:         { cam: [-107, 19.6, -54], look: [-70, 6, -98], state: 'E', fov: 62 },
-  falls:           { cam: [44, 12.5, -96], look: [64, 12.0, -121], state: 'C', fov: 58 },
-  falls_west:      { cam: [-34, 13.5, -108], look: [-53, 13.0, -134], state: 'C', fov: 58 },
-  flora_closeup:   { cam: [78.5, 4.9, -6.5], look: [99.0, 5.2, -23.0], state: 'A', fov: 58 },
-  topdown:         { cam: [0, 230, 10], look: [0, 0, -25], state: 'A', fov: 55 },
+  topdown:         { cam: [0, 1480, 40], look: [0, 0, -20], state: 'A', fov: 60 },
 };
 function applyShot(name) {
   const s = SHOTS[name]; if (!s) return false;
@@ -1343,6 +1394,14 @@ function updateWorld(dt, t) {
   if (!scene.fog) scene.fog = new THREE.FogExp2(cur.fogColor, cur.fogDensity);
   scene.fog.color.copy(cur.fogColor); scene.fog.density = cur.fogDensity;
   sky.position.copy(camera.position);
+  // Distance-cull terrain chunks outside streaming radius (all 49 chunks remain ready)
+  if (window.__CHUNKS && window.__CHUNKS.children.length) {
+    const cx = camera.position.x, cz = camera.position.z;
+    for (const cg of window.__CHUNKS.children) {
+      const ch = cg.userData.chunk;
+      if (ch) cg.visible = IS_SHOT || (Math.hypot(ch.cx - cx, ch.cz - cz) < 1350);
+    }
+  }
   camera.getWorldDirection(_fwd); _fwd.y = 0; _fwd.normalize();
   const sx = Math.round((camera.position.x + _fwd.x * 20) / 8) * 8, sz = Math.round((camera.position.z + _fwd.z * 20) / 8) * 8;
   const sy = Math.max(0, groundAt(sx, sz));
@@ -1444,6 +1503,17 @@ function bindInput() {
     if (e.target && e.target.tagName === 'INPUT') return;
     const k = e.key.toLowerCase(); keys[k] = true;
     if (k === 'f') { lampOn = !lampOn; showToast('Lamp ' + (lampOn ? 'on' : 'off'), 1.0); }
+    if (k === 'b') {
+      boatMode = !boatMode;
+      showToast(boatMode ? 'Boat mode — glide across the 2.1 km sacred lake (B to exit)' : 'Foot mode', 2.4);
+    }
+    if (k === 'm' && (world.memory_pools || []).length) {
+      poolIdx = (poolIdx + 1) % world.memory_pools.length;
+      const mp = world.memory_pools[poolIdx];
+      player.x = mp.x; player.z = mp.z; player.y = mp.y; player.eye = mp.y + 1.7;
+      if (mp.beat) setState(mp.beat);
+      showToast('Memory Pool: ' + mp.name, 2.8);
+    }
     if (k >= '1' && k <= '8') { autoBeat = false; const b = 'ABCDEFGH'[+k - 1]; setState(b); showToast('Beat ' + STATES[b].name + ' (auto-beat off — press T)', 2.5); }
     if (k === 't') { autoBeat = !autoBeat; showToast('Auto-beat ' + (autoBeat ? 'on' : 'off'), 1.5); }
     if (k === 'v') {

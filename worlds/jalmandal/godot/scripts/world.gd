@@ -63,6 +63,7 @@ var show_perf := false
 var sim_time := 0.0
 var flash := 0.0
 var flash_timer := 0.0
+var pool_idx := 0
 
 
 func _ready() -> void:
@@ -163,7 +164,10 @@ func _load_props() -> void:
 			continue
 		var pos: Array = p.get("pos", [0, 0, 0])
 		inst.position = Vector3(float(pos[0]), float(pos[1]), float(pos[2]))
-		inst.rotation.y = float(p.get("ry", 0.0))
+		inst.rotation_order = EULER_ORDER_YXZ
+		inst.rotation = Vector3(
+			float(p.get("rx", 0.0)), float(p.get("ry", 0.0)), float(p.get("rz", 0.0))
+		)
 		var sc := float(p.get("s", 1.0))
 		inst.scale = Vector3(sc, sc, sc)
 		root.add_child(inst)
@@ -347,6 +351,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif kc == KEY_0:
 			auto_beat = not auto_beat
 			auto_timer = 0.0
+		elif kc == KEY_M:
+			var pools: Array = world_data.get("memory_pools", [])
+			if not pools.is_empty() and player != null:
+				pool_idx = (pool_idx + 1) % pools.size()
+				var mp: Dictionary = pools[pool_idx]
+				player.position = Vector3(float(mp["x"]), float(mp["y"]), float(mp["z"]))
+				weather.set_beat(str(mp.get("beat", "A")))
 		elif kc == KEY_F3:
 			show_perf = not show_perf
 
