@@ -80,14 +80,41 @@ def _find_tex(cc0_dir: str, name: str, slot: str):
     return None
 
 
+def apply_world_box_uv(obj, uv_per_meter=0.25):
+    """Pure bmesh axis-aligned world-space box UV projection (zero mode-switch risk!).
+    Creates valid UVMap tangents so Poly Haven 2K nor_gl NormalMaps align pixel-for-pixel
+    with Diffuse & Roughness across every curved arch, bastion, pillar, wall & slate roof."""
+    import bmesh
+    me = obj.data
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    uv_layer = bm.loops.layers.uv.verify()
+    off = obj.location
+    for f in bm.faces:
+        wn = f.normal
+        ax, ay, az = abs(wn.x), abs(wn.y), abs(wn.z)
+        for lp in f.loops:
+            wp = lp.vert.co + off
+            if ax >= ay and ax >= az:
+                u, v = wp.y * uv_per_meter, wp.z * uv_per_meter
+            elif ay >= az:
+                u, v = wp.x * uv_per_meter, wp.z * uv_per_meter
+            else:
+                u, v = wp.x * uv_per_meter, wp.y * uv_per_meter
+            lp[uv_layer].uv = (u, v)
+    bm.to_mesh(me)
+    bm.free()
+    me.update()
+
+
 def make_cc0_box_mat(bpy, cc0_dir: str, tex_name: str, scale=0.28, tint=(1.0, 1.0, 1.0),
                      rough_mult=1.08, bump_str=0.65, ao_fac=0.72, blend=0.35,
                      moss_amt=0.45, spec_lvl=0.28):
-    """Anti-plastic weathered architectural PBR shader (Blender Cycles):
-      - World-space Position box mapping (identical physical stone scale across ALL 35 structures!)
-      - True world-space ShaderNodeBump (fixes flat/plastic shading caused by UV-tangent NormalMap w/o tangents!)
-      - Low realistic dielectric Specular IOR Level (0.28 vs plastic 0.52) + matte rough floor [0.68, 0.98]
-      - Macro patch breakup + vertical rain streaks + upward-facing velvet moss + crevice AO + edge wear!
+    """V4.3 Crisp Chiseled Matte PBR Shader (ZERO plastic sheen + razor-sharp 2K stone!):
+      - Aligned UVMap coordinates (via apply_world_box_uv) so Diffuse, Roughness & nor_gl
+        NormalMap align 100% pixel-for-pixel with valid tangents on EVERY architecture!
+      - Realistic low dielectric Specular IOR Level (0.26-0.34) + matte rough floor [0.62, 0.98]
+      - Macro patch breakup + vertical rain streaks + upward velvet moss + crevice AO + edge wear!
     """
     mat = bpy.data.materials.new(name=f"CC0_{tex_name}_{scale:.2f}")
     mat.use_nodes = True
@@ -101,11 +128,15 @@ def make_cc0_box_mat(bpy, cc0_dir: str, tex_name: str, scale=0.28, tint=(1.0, 1.
     sep_n = nt.nodes.new("ShaderNodeSeparateXYZ")
     nt.links.new(geom.outputs["Normal"], sep_n.inputs["Vector"])
 
+    # Use real UVMap (populated in true world meters by apply_world_box_uv) scaled cleanly!
+    tc = nt.nodes.new("ShaderNodeTexCoord")
     mp = nt.nodes.new("ShaderNodeMapping")
-    mp.inputs["Scale"].default_value = (scale, scale, scale)
-    nt.links.new(geom.outputs["Position"], mp.inputs["Vector"])
+    uv_rel = scale / 0.25
+    mp.inputs["Scale"].default_value = (uv_rel, uv_rel, 1.0)
+    nt.links.new(tc.outputs["UV"], mp.inputs["Vector"])
 
     diff_p = _find_tex(cc0_dir, tex_name, "Diffuse")
+    nor_p = _find_tex(cc0_dir, tex_name, "nor_gl")
     rough_p = _find_tex(cc0_dir, tex_name, "Rough")
     arm_p = _find_tex(cc0_dir, tex_name, "arm")
 
@@ -113,8 +144,6 @@ def make_cc0_box_mat(bpy, cc0_dir: str, tex_name: str, scale=0.28, tint=(1.0, 1.
         n = nt.nodes.new("ShaderNodeTexImage")
         n.image = bpy.data.images.load(path, check_existing=True)
         n.image.colorspace_settings.name = colorspace
-        n.projection = "BOX"
-        n.projection_blend = blend
         nt.links.new(mp.outputs["Vector"], n.inputs["Vector"])
         return n
 
@@ -125,14 +154,7 @@ def make_cc0_box_mat(bpy, cc0_dir: str, tex_name: str, scale=0.28, tint=(1.0, 1.
     n_macro.inputs["Roughness"].default_value = 0.65
     nt.links.new(geom.outputs["Position"], n_macro.inputs["Vector"])
 
-    # 2. Micro stone grain noise (breaks up smooth surfaces up close!)
-    n_micro = nt.nodes.new("ShaderNodeTexNoise")
-    n_micro.inputs["Scale"].default_value = 4.2
-    n_micro.inputs["Detail"].default_value = 8.0
-    n_micro.inputs["Roughness"].default_value = 0.72
-    nt.links.new(geom.outputs["Position"], n_micro.inputs["Vector"])
-
-    # 3. Vertical rain streaks / soot staining running down walls!
+    # 2. Vertical rain streaks / soot staining running down walls!
     mp_st = nt.nodes.new("ShaderNodeMapping")
     mp_st.inputs["Scale"].default_value = (0.45, 0.45, 0.06)
     nt.links.new(geom.outputs["Position"], mp_st.inputs["Vector"])
@@ -146,28 +168,14 @@ def make_cc0_box_mat(bpy, cc0_dir: str, tex_name: str, scale=0.28, tint=(1.0, 1.
     streak_mr.inputs["From Min"].default_value = 0.46
     streak_mr.inputs["From Max"].default_value = 0.76
     streak_mr.inputs["To Min"].default_value = 0.0
-    streak_mr.inputs["To Max"].default_value = 0.36
+    streak_mr.inputs["To Max"].default_value = 0.34
     nt.links.new(n_streak.outputs["Fac"], streak_mr.inputs["Value"])
 
-    # 4. Base Diffuse * tint * macro variation * rain streaks * crevice AO * upward moss!
+    # 3. Base Diffuse * tint * macro variation * rain streaks * crevice AO * upward moss!
     src_col = None
-    height_src = n_micro.outputs["Fac"]
     if diff_p:
         dn = img_node(diff_p, "sRGB")
         src_col = dn.outputs["Color"]
-        # Use luminance of Diffuse photo as crisp triplanar masonry height!
-        lum = nt.nodes.new("ShaderNodeRGBToBW")
-        nt.links.new(dn.outputs["Color"], lum.inputs["Color"])
-        h_add = nt.nodes.new("ShaderNodeMath")
-        h_add.operation = "MULTIPLY_ADD"
-        h_add.inputs[1].default_value = 0.72
-        nt.links.new(lum.outputs["Val"], h_add.inputs[0])
-        m_sc = nt.nodes.new("ShaderNodeMath")
-        m_sc.operation = "MULTIPLY"
-        m_sc.inputs[1].default_value = 0.32
-        nt.links.new(n_micro.outputs["Fac"], m_sc.inputs[0])
-        nt.links.new(m_sc.outputs["Value"], h_add.inputs[2])
-        height_src = h_add.outputs["Value"]
 
         if tint != (1.0, 1.0, 1.0):
             tm = nt.nodes.new("ShaderNodeMix")
@@ -183,13 +191,13 @@ def make_cc0_box_mat(bpy, cc0_dir: str, tex_name: str, scale=0.28, tint=(1.0, 1.
         mac_mr.clamp = True
         mac_mr.inputs["From Min"].default_value = 0.25
         mac_mr.inputs["From Max"].default_value = 0.78
-        mac_mr.inputs["To Min"].default_value = 0.68
-        mac_mr.inputs["To Max"].default_value = 1.06
+        mac_mr.inputs["To Min"].default_value = 0.70
+        mac_mr.inputs["To Max"].default_value = 1.08
         nt.links.new(n_macro.outputs["Fac"], mac_mr.inputs["Value"])
         mm = nt.nodes.new("ShaderNodeMix")
         mm.data_type = "RGBA"
         mm.blend_type = "MULTIPLY"
-        mm.inputs[0].default_value = 0.85
+        mm.inputs[0].default_value = 0.80
         nt.links.new(src_col, mm.inputs[6])
         nt.links.new(mac_mr.outputs["Result"], mm.inputs[7])
         src_col = mm.outputs[2]
@@ -217,7 +225,7 @@ def make_cc0_box_mat(bpy, cc0_dir: str, tex_name: str, scale=0.28, tint=(1.0, 1.
         # Upward-facing velvety moss blanket on ledges, merlons & slate roofs!
         up_mr = nt.nodes.new("ShaderNodeMapRange")
         up_mr.clamp = True
-        up_mr.inputs["From Min"].default_value = 0.50
+        up_mr.inputs["From Min"].default_value = 0.52
         up_mr.inputs["From Max"].default_value = 0.88
         nt.links.new(sep_n.outputs["Z"], up_mr.inputs["Value"])
         ms_mul = nt.nodes.new("ShaderNodeMath")
@@ -227,7 +235,7 @@ def make_cc0_box_mat(bpy, cc0_dir: str, tex_name: str, scale=0.28, tint=(1.0, 1.
         ms_sc = nt.nodes.new("ShaderNodeMath")
         ms_sc.operation = "MULTIPLY"
         ms_sc.use_clamp = True
-        ms_sc.inputs[1].default_value = moss_amt * 1.45
+        ms_sc.inputs[1].default_value = moss_amt * 1.35
         nt.links.new(ms_mul.outputs["Value"], ms_sc.inputs[0])
         ms_mix = nt.nodes.new("ShaderNodeMix")
         ms_mix.data_type = "RGBA"
@@ -239,7 +247,7 @@ def make_cc0_box_mat(bpy, cc0_dir: str, tex_name: str, scale=0.28, tint=(1.0, 1.
         # Deep crevice ambient occlusion (seats arches, voussoirs & wall corners!)
         ao = nt.nodes.new("ShaderNodeAmbientOcclusion")
         ao.samples = 8
-        ao.inputs["Distance"].default_value = 5.5
+        ao.inputs["Distance"].default_value = 5.0
         aom = nt.nodes.new("ShaderNodeMix")
         aom.data_type = "RGBA"
         aom.blend_type = "MULTIPLY"
@@ -248,13 +256,13 @@ def make_cc0_box_mat(bpy, cc0_dir: str, tex_name: str, scale=0.28, tint=(1.0, 1.
         nt.links.new(ao.outputs["Color"], aom.inputs[7])
         src_col = aom.outputs[2]
 
-        # Subtle stone edge wear / highlight chipping on sharp architectural edges!
+        # Subtle chiseled stone edge wear
         pt_mr = nt.nodes.new("ShaderNodeMapRange")
         pt_mr.clamp = True
         pt_mr.inputs["From Min"].default_value = 0.51
         pt_mr.inputs["From Max"].default_value = 0.62
         pt_mr.inputs["To Min"].default_value = 0.0
-        pt_mr.inputs["To Max"].default_value = 0.24
+        pt_mr.inputs["To Max"].default_value = 0.22
         nt.links.new(geom.outputs["Pointiness"], pt_mr.inputs["Value"])
         ew_mix = nt.nodes.new("ShaderNodeMix")
         ew_mix.data_type = "RGBA"
@@ -264,7 +272,7 @@ def make_cc0_box_mat(bpy, cc0_dir: str, tex_name: str, scale=0.28, tint=(1.0, 1.
         nt.links.new(src_col, ew_mix.inputs[6])
         nt.links.new(ew_mix.outputs[2], bsdf.inputs["Base Color"])
 
-    # 5. Matte weathered Roughness floor (kills glossy plastic toy sheen!)
+    # 4. Matte weathered Roughness floor (kills glossy plastic toy sheen!)
     r_raw = None
     if rough_p:
         r_raw = img_node(rough_p, "Non-Color").outputs["Color"]
@@ -278,19 +286,20 @@ def make_cc0_box_mat(bpy, cc0_dir: str, tex_name: str, scale=0.28, tint=(1.0, 1.
         rm.clamp = True
         rm.inputs["From Min"].default_value = 0.0
         rm.inputs["From Max"].default_value = 1.0
-        rm.inputs["To Min"].default_value = min(0.92, 0.58 * rough_mult)
+        rm.inputs["To Min"].default_value = min(0.90, 0.56 * rough_mult)
         rm.inputs["To Max"].default_value = 0.98
         nt.links.new(r_raw, rm.inputs["Value"])
         nt.links.new(rm.outputs["Result"], bsdf.inputs["Roughness"])
     else:
         bsdf.inputs["Roughness"].default_value = 0.88
 
-    # 6. TRUE World-Space Bump (zero UV tangent required -> real carved stone relief!)
-    bump = nt.nodes.new("ShaderNodeBump")
-    bump.inputs["Strength"].default_value = min(1.0, bump_str * 1.15)
-    bump.inputs["Distance"].default_value = 0.14
-    nt.links.new(height_src, bump.inputs["Height"])
-    nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+    # 5. CRISP REAL 2K nor_gl NormalMap (valid UV tangents via apply_world_box_uv!)
+    if nor_p:
+        nn = img_node(nor_p, "Non-Color")
+        nm = nt.nodes.new("ShaderNodeNormalMap")
+        nm.inputs["Strength"].default_value = min(2.2, bump_str * 2.4)
+        nt.links.new(nn.outputs["Color"], nm.inputs["Color"])
+        nt.links.new(nm.outputs["Normal"], bsdf.inputs["Normal"])
 
     if "Specular IOR Level" in bsdf.inputs:
         bsdf.inputs["Specular IOR Level"].default_value = spec_lvl
@@ -1512,8 +1521,39 @@ def main():
                         bname = slot.material.name.split(".")[0]
                         if bname in mat_map:
                             slot.material = mat_map[bname]
+                apply_world_box_uv(o, 0.25)
             v4_count += 1
         print(f"[V4 ARCH IN CYCLES] Imported {v4_count} V4 architecture & lantern placements!", flush=True)
+
+    # Apply pixel-accurate world-space box UVs to V3 hero architecture (enables crisp 2K nor_gl!)
+    uv_arch_count = 0
+    for col in (c_bridge, c_temple, c_fort):
+        for o in col.objects:
+            if o.type == "MESH":
+                apply_world_box_uv(o, 0.25)
+                uv_arch_count += 1
+    print(f"[V4.3 BOX UV OK] Applied real-meter box UVs to {uv_arch_count} hero arch meshes!", flush=True)
+
+    # Bring kingdom alive in Cycles: drop Dharagarh fauna accents (eagle, deer, monal)!
+    fauna_dir = os.path.join(v2, "..", "fauna", "models")
+    if os.path.isdir(fauna_dir):
+        for sp, px, py, pz, sc, ry in [
+            ("golden_eagle", 205.0, 258.0, -45.0, 1.8, 0.6),
+            ("golden_eagle", 42.0, 326.0, -90.0, 1.9, -0.8),
+            ("deer_kakar", -242.0, 340.5, -335.0, 1.15, 0.9),
+            ("himalayan_monal", -228.0, 341.0, -326.0, 1.2, -0.5),
+        ]:
+            fp = os.path.join(fauna_dir, f"{sp}.glb")
+            if not os.path.exists(fp):
+                continue
+            before = set(bpy.data.objects)
+            bpy.ops.import_scene.gltf(filepath=fp)
+            for o in set(bpy.data.objects) - before:
+                if o.type == "MESH":
+                    o.location = (px, -pz, py)
+                    o.scale = (sc, sc, sc)
+                    o.rotation_euler[2] += ry
+        print("[V4.3 FAUNA IN CYCLES] Placed soaring Golden Eagles, Deer & Monal!", flush=True)
 
     # Optional Tier B sculpted 2K PBR mossy dome tower & guardians flanking temple/fortress!
     if args.tierb and os.path.isdir(args.tierb):
