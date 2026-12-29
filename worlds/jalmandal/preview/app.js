@@ -233,7 +233,9 @@ function envForState(key) {
 
 // ------------------------------------------------------------------ texture helpers
 const texLoader = new THREE.TextureLoader();
+const assetUrl = (u) => (typeof u === 'string' && u.startsWith('/assets/')) ? ('..' + u) : u;
 function tex(url, { srgb = true, repeat = null, flipY = true } = {}) {
+  url = assetUrl(url);
   const t = texLoader.load(url, undefined, undefined, e => showErr('tex ' + url + ' ' + (e.message || '')));
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(repeat[0], repeat[1]); }
@@ -423,7 +425,7 @@ const glowMats = [];
 
 // ------------------------------------------------------------------ loaders + geometry merge (each GLB ships dozens of tiny primitives -> merge by material)
 const loader = new GLTFLoader();
-const loadGLB = url => new Promise((res, rej) => loader.load(url, g => res(g.scene), undefined, e => rej(new Error('glb ' + url + ' ' + (e?.message || e)))));
+const loadGLB = url => new Promise((res, rej) => loader.load(assetUrl(url), g => res(g.scene), undefined, e => rej(new Error('glb ' + url + ' ' + (e?.message || e)))));
 function mergeByMaterial(root) {
   root.updateMatrixWorld(true);
   const inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
@@ -646,7 +648,7 @@ async function loadTerrain() {
   let chunkMeta = [];
   if (world.chunks) {
     try {
-      const cj = await fetch(world.chunks).then(r => r.json());
+      const cj = await fetch(assetUrl(world.chunks)).then(r => r.json());
       chunkMeta = cj.chunks || [];
       const loadedChunks = await Promise.all(chunkMeta.map(ch => loadGLB(ch.file).then(g => ({ ch, g }))));
       loadedChunks.forEach(({ ch, g }) => { g.userData.chunk = ch; chunkGroup.add(g); });
@@ -959,7 +961,7 @@ function buildGodRays() {
 let guardian = null, guardianMixer = null, guardianActs = {}, guardianDef = null;
 const wheelObjs = [];
 async function loadGuardian() {
-  const gltf = await new Promise((res, rej) => loader.load('/assets/models/guardian.glb', res, undefined, e => rej(new Error('guardian ' + (e?.message || e)))));
+  const gltf = await new Promise((res, rej) => loader.load(assetUrl('/assets/models/guardian.glb'), res, undefined, e => rej(new Error('guardian ' + (e?.message || e)))));
   guardian = gltf.scene;
   guardian.traverse(o => {
     if (!o.isMesh) return;
@@ -1193,12 +1195,38 @@ const POIS = [
   { x: -110, z: -60, r: 12, text: 'The North-West Outlook. From here the whole caldera lake lies before you.' },
 ];
 const poiSeen = new Map();
-let flyMode = false, flyT = 0, stepPhase = 0, bobDip = 0, fovCur = 66;
-const flyPts = [[0, 12, 142], [0, 11, 126], [0, 10, 100], [0, 6, 62], [6, 6.5, 38], [14, 9, 20], [26, 12, 4], [46, 16, -14],
-                [60, 17, -34], [68, 14, -70], [42, 14, -100], [14, 9, -100], [-18, 10, -110], [-50, 8, -112], [-78, 12, -92], [-92, 9, -54],
-                [-96, 10, -16], [-104, 15, 28], [-98, 19, 84], [-56, 14, 116], [-12, 13, 126]];
-let flyCurve = null;
+// Auto-Play ON by default for interactive web viewing across the full 2,100 x 2,100 m world!
+let flyMode = !IS_SHOT, flyT = 0, stepPhase = 0, bobDip = 0, fovCur = 64, beatCycleIdx = 0;
+const flyStops = [
+  { cam: [0, 12, 140],      look: [0, 11, -12],       zone: 'Arrival Terrace · The Approach', beat: 'A' },
+  { cam: [0, 18, 250],      look: [0, 32, 650],       zone: 'Shattered South Sea-Causeway', beat: 'A' },
+  { cam: [0, 30, 470],      look: [0, 46, 660],       zone: 'Mahadwara · Twin Broken Gopurams', beat: 'A' },
+  { cam: [110, 42, 420],    look: [0, 14, -10],       zone: 'Makara Guardians · Royal Axis', beat: 'B' },
+  { cam: [0, 6.5, 58],      look: [0, 9.5, -6],       zone: 'The Great Ghats (Submerged)', beat: 'C' },
+  { cam: [28, 13, 46],      look: [-2, 14, -8],       zone: 'Jal Mahal · Flooded Palace', beat: 'D' },
+  { cam: [34, 15, -60],     look: [0, 5.5, -92],      zone: 'Lotus Sanctum · Sacred Orb', beat: 'E' },
+  { cam: [0, 36, -425],     look: [0, 54, -660],      zone: 'Varunesh Colossus · Twin Falls (113 m)', beat: 'E' },
+  { cam: [-250, 48, -460],  look: [-510, 18, -430],   zone: 'Naga Sarovar · Sheshanaga Arches', beat: 'H' },
+  { cam: [-490, 32, -160],  look: [-670, 22, -55],    zone: 'Trishul Shallows · Fallen Trident (54 m)', beat: 'C' },
+  { cam: [-365, 34, 240],   look: [-490, 16, 380],    zone: 'Kurma Island · Sudarshan Chakra', beat: 'E' },
+  { cam: [160, 72, 340],    look: [460, 2, 370],      zone: 'Crossing the 2.1 km Caldera', beat: 'B' },
+  { cam: [460, 52, 275],    look: [460, -2, 378],     zone: 'Chand-Baori · Grand Memory Stepwell', beat: 'F' },
+  { cam: [515, 20, 145],    look: [580, 6, -30],      zone: 'Broken Ratha Chariot Pavilion', beat: 'G' },
+  { cam: [395, 34, -225],   look: [500, 34, -390],    zone: 'Surya Colossus · Waist-Deep (82 m)', beat: 'B' },
+  { cam: [120, 24, -120],   look: [0, 14, -8],        zone: 'Returning to Jal Mahal Citadel', beat: 'D' },
+  { cam: [-102, 10, 44],    look: [-74, 3, 22],       zone: 'The Drowned Bazaar (Flooded)', beat: 'F' },
+  { cam: [-62, 14, -76],    look: [-72, 5, -106],     zone: 'The Sunken Shikhara', beat: 'E' },
+];
+let flyCurve = null, flyLookCurve = null, lastTourIdx = -1;
 function showToast(txt, dur = 5.0) { const el = $('#toast'); if (!el) return; el.textContent = txt; el.style.opacity = '1'; toastTimer = dur; }
+function syncHudButtons() {
+  const bAuto = $('#btn-auto'), bBoat = $('#btn-boat'), bLamp = $('#btn-lamp'), lk = $('#lock'), hint = $('#hint');
+  if (bAuto) { bAuto.textContent = flyMode ? '⏸ Auto-Play' : '▶ Auto-Play'; bAuto.classList.toggle('active', flyMode); }
+  if (bBoat) bBoat.classList.toggle('active', boatMode);
+  if (bLamp) bLamp.classList.toggle('active', lampOn);
+  if (lk) lk.style.display = (IS_SHOT || flyMode || pointerLocked) ? 'none' : 'block';
+  if (hint) hint.textContent = flyMode ? 'Auto-play tour active · drag/click buttons anytime' : (boatMode ? 'Boat mode · WASD glide · Shift boost' : 'WASD move · Shift sprint · V auto-play');
+}
 
 function tryMove(nx, nz, curY) {
   const s = surfaceAt(nx, nz);
@@ -1210,14 +1238,25 @@ function tryMove(nx, nz, curY) {
 function updatePlayer(dt) {
   if (IS_SHOT) return;
   if (flyMode) {
-    if (!flyCurve) flyCurve = new THREE.CatmullRomCurve3(flyPts.map(p => new THREE.Vector3(p[0], p[1], p[2])), true, 'catmullrom', 0.5);
-    flyT = (flyT + dt * 0.0105) % 1;
-    const p = flyCurve.getPointAt(flyT), p2 = flyCurve.getPointAt((flyT + 0.006) % 1);
-    const bobF = Math.sin(simTime * 0.7) * 0.06;
+    if (!flyCurve) {
+      flyCurve = new THREE.CatmullRomCurve3(flyStops.map(s => new THREE.Vector3(...s.cam)), true, 'centripetal', 0.5);
+      flyLookCurve = new THREE.CatmullRomCurve3(flyStops.map(s => new THREE.Vector3(...s.look)), true, 'centripetal', 0.5);
+    }
+    flyT = (flyT + dt * 0.0085) % 1;
+    const p = flyCurve.getPointAt(flyT), l = flyLookCurve.getPointAt(flyT);
+    const bobF = Math.sin(simTime * 0.65) * 0.14;
     camera.position.set(p.x, p.y + bobF, p.z);
     camera.rotation.order = 'YXZ';
-    camera.lookAt(p2.x, p2.y + bobF, p2.z);
-    fovCur += (62 - fovCur) * Math.min(1, dt * 2.5); camera.fov = fovCur; camera.updateProjectionMatrix();
+    camera.lookAt(l.x, l.y + bobF * 0.4, l.z);
+    fovCur += (60 - fovCur) * Math.min(1, dt * 2.0); camera.fov = fovCur; camera.updateProjectionMatrix();
+    const sIdx = Math.floor(flyT * flyStops.length) % flyStops.length;
+    if (sIdx !== lastTourIdx) {
+      lastTourIdx = sIdx;
+      const stp = flyStops[sIdx];
+      const ze = $('#zone'); if (ze) ze.textContent = stp.zone;
+      showToast(stp.zone, 3.0);
+      if (autoBeat && stp.beat) setState(stp.beat);
+    }
     return;
   }
   const running = !!keys['shift'];
@@ -1488,12 +1527,52 @@ function tick() {
 // ------------------------------------------------------------------ input
 function bindInput() {
   const cv = renderer.domElement;
-  cv.addEventListener('click', () => { if (!IS_SHOT && !pointerLocked) cv.requestPointerLock?.(); });
+  cv.addEventListener('click', () => { if (!IS_SHOT && !flyMode && !pointerLocked) cv.requestPointerLock?.(); });
   document.addEventListener('pointerlockchange', () => {
     pointerLocked = document.pointerLockElement === cv;
-    const l = $('#lock'); if (l) l.style.display = pointerLocked ? 'none' : 'block';
+    syncHudButtons();
     if (pointerLocked && !started) { started = true; }
   });
+  // HUD touch-friendly buttons
+  $('#btn-auto')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    flyMode = !flyMode;
+    if (!flyMode) document.exitPointerLock?.();
+    syncHudButtons();
+    showToast(flyMode ? 'Auto-Play tour resumed' : 'Manual control — click scene or use WASD / Boat', 2.4);
+  });
+  $('#btn-next')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (flyMode) {
+      flyT = ((Math.floor(flyT * flyStops.length) + 1) % flyStops.length) / flyStops.length;
+      lastTourIdx = -1;
+    } else if ((world.memory_pools || []).length) {
+      poolIdx = (poolIdx + 1) % world.memory_pools.length;
+      const mp = world.memory_pools[poolIdx];
+      player.x = mp.x; player.z = mp.z; player.y = mp.y; player.eye = mp.y + 1.7;
+      if (mp.beat) setState(mp.beat);
+      showToast('Memory Pool: ' + mp.name, 2.8);
+    }
+  });
+  $('#btn-boat')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    flyMode = false; boatMode = !boatMode; syncHudButtons();
+    showToast(boatMode ? 'Boat mode — glide across the 2.1 km sacred lake' : 'Foot mode', 2.4);
+  });
+  $('#btn-beat')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    autoBeat = false;
+    beatCycleIdx = (beatCycleIdx + 1) % 8;
+    const b = 'ABCDEFGH'[beatCycleIdx];
+    setState(b);
+    showToast('Weather Beat ' + STATES[b].name, 2.2);
+  });
+  $('#btn-lamp')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    lampOn = !lampOn; syncHudButtons();
+    showToast('Lamp ' + (lampOn ? 'on' : 'off'), 1.1);
+  });
+  syncHudButtons();
   document.addEventListener('mousemove', e => {
     if (!pointerLocked) return;
     player.yaw -= e.movementX * 0.0022; player.pitch -= e.movementY * 0.0022;
@@ -1535,18 +1614,19 @@ function bindInput() {
 // ------------------------------------------------------------------ boot
 (async () => {
   try {
-    window.__STATUS = 'loading world';
+    const setLoadSub = (t) => { const el = $('#load-sub'); if (el) el.textContent = t; };
+    window.__STATUS = 'loading world'; setLoadSub('Loading world layout & bathymetry…');
     const [wj, hbuf] = await Promise.all([
-      fetch('/assets/world.json').then(r => r.json()),
-      fetch('/assets/terrain/height_core.bin').then(r => r.arrayBuffer()),
+      fetch(assetUrl('/assets/world.json')).then(r => r.json()),
+      fetch(assetUrl('/assets/terrain/height_core.bin')).then(r => r.arrayBuffer()),
     ]);
     Object.assign(world, wj);
     HM = { ...wj.height, data: new Float32Array(hbuf) };
     COLL = (wj.colliders || []).slice();
     DECKS = wj.decks || [];
-    window.__STATUS = 'loading terrain';
+    window.__STATUS = 'loading terrain'; setLoadSub('Streaming 49 terrain chunks…');
     await loadTerrain();
-    window.__STATUS = 'loading props';
+    window.__STATUS = 'loading props'; setLoadSub('Placing colossal monuments & ruined temples…');
     initBlobs();
     buildFalls();
     buildMist();
@@ -1614,6 +1694,8 @@ function bindInput() {
       player.y = surfaceAt(player.x, player.z).y; player.eye = player.y + 1.7;
       camera.position.set(player.x, player.eye, player.z);
       camera.rotation.order = 'YXZ'; camera.rotation.y = player.yaw;
+      syncHudButtons();
+      const ld = $('#loading'); if (ld) { ld.classList.add('hide'); setTimeout(() => ld.remove(), 650); }
       updatePlayer(0.016);
       tick();
       window.__APP_READY = true;

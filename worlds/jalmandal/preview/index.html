@@ -3,20 +3,30 @@
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/>
-<title>JALMANDAL — The Water Kingdom · CHHAYA Preview</title>
+<title>JALMANDAL — The Drowned Sacred Kingdom · 3D Open World</title>
 <style>
   html,body{margin:0;height:100%;background:#05090d;overflow:hidden;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#dff1f3;-webkit-user-select:none;user-select:none}
   #app{position:fixed;inset:0}
   canvas{display:block;width:100%;height:100%}
-  #hud{position:fixed;left:0;right:0;bottom:0;padding:10px 14px;display:flex;gap:14px;align-items:center;font-size:12px;letter-spacing:.06em;background:linear-gradient(transparent,rgba(0,0,0,.6));pointer-events:none;text-shadow:0 1px 2px #000}
+  #hud{position:fixed;left:0;right:0;bottom:0;padding:10px 12px 12px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;font-size:12px;letter-spacing:.05em;background:linear-gradient(transparent,rgba(3,8,14,.78));pointer-events:none;text-shadow:0 1px 2px #000}
+  #hud-left{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
   #beat{font-weight:700;color:#8fe9f2;text-transform:uppercase}
-  #hint{opacity:.72}
-  #zone{position:fixed;top:12px;left:14px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;opacity:.88;text-shadow:0 1px 3px #000;pointer-events:none}
-  #title{position:fixed;top:10px;right:14px;font-size:11px;letter-spacing:.2em;opacity:.62;pointer-events:none}
-  #toast{position:fixed;left:50%;top:58%;transform:translateX(-50%);max-width:70%;text-align:center;font-size:15px;line-height:1.45;padding:10px 16px;border-radius:8px;background:rgba(6,14,18,.72);border:1px solid rgba(120,220,235,.28);opacity:0;transition:opacity .4s;pointer-events:none;text-shadow:0 1px 2px #000}
-  #lock{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);padding:10px 18px;border-radius:30px;background:rgba(6,14,18,.62);border:1px solid rgba(120,220,235,.32);font-size:13px;letter-spacing:.08em;text-align:center;cursor:pointer}
-  body.shot #hud, body.shot #lock, body.shot #zone, body.shot #title{display:none}
-  #err{position:fixed;inset:auto 10px 44px 10px;color:#ff9c8a;font:12px/1.4 monospace;white-space:pre-wrap;pointer-events:none}
+  #hint{opacity:.72;font-size:11px}
+  #controls{display:flex;gap:6px;flex-wrap:wrap;pointer-events:auto}
+  .btn{appearance:none;border:1px solid rgba(130,224,238,.36);background:rgba(7,18,24,.72);color:#e6f7f9;border-radius:999px;padding:6px 11px;font:600 11px/1 system-ui,-apple-system,sans-serif;letter-spacing:.06em;cursor:pointer;backdrop-filter:blur(6px);transition:background .15s,border-color .15s}
+  .btn:hover{background:rgba(20,48,60,.88);border-color:rgba(130,224,238,.7)}
+  .btn.active{background:rgba(36,138,154,.45);border-color:#8fe9f2;color:#fff}
+  #zone{position:fixed;top:12px;left:14px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;opacity:.92;text-shadow:0 1px 4px #000;pointer-events:none;font-weight:600}
+  #title{position:fixed;top:10px;right:14px;font-size:10px;letter-spacing:.14em;opacity:.75;pointer-events:none;text-align:right;text-shadow:0 1px 3px #000}
+  #toast{position:fixed;left:50%;top:16%;transform:translateX(-50%);max-width:80%;text-align:center;font-size:13px;line-height:1.4;padding:8px 14px;border-radius:8px;background:rgba(6,14,18,.74);border:1px solid rgba(120,220,235,.28);opacity:0;transition:opacity .4s;pointer-events:none;text-shadow:0 1px 2px #000}
+  #lock{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);padding:10px 18px;border-radius:30px;background:rgba(6,14,18,.68);border:1px solid rgba(120,220,235,.32);font-size:12px;letter-spacing:.06em;text-align:center;cursor:pointer;display:none}
+  #loading{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:radial-gradient(circle at 50% 42%,#0e2438 0%,#05090d 72%);z-index:20;transition:opacity .6s ease}
+  #loading.hide{opacity:0;pointer-events:none}
+  #load-title{font-size:20px;font-weight:700;letter-spacing:.26em;color:#d6f1f6}
+  #load-sub{font-size:11px;letter-spacing:.14em;color:#8fe9f2;text-transform:uppercase;opacity:.88}
+  #load-note{font-size:11px;opacity:.58;max-width:320px;text-align:center;line-height:1.45}
+  body.shot #hud, body.shot #lock, body.shot #zone, body.shot #title, body.shot #loading{display:none}
+  #err{position:fixed;inset:auto 10px 58px 10px;color:#ff9c8a;font:12px/1.4 monospace;white-space:pre-wrap;pointer-events:none;z-index:25}
 </style>
 <script type="importmap">
 { "imports": { "three": "./libs/three.module.js", "three/addons/": "./libs/" } }
@@ -24,11 +34,28 @@
 </head>
 <body>
 <div id="app"></div>
-<div id="zone">JALMANDAL · The Water Kingdom</div>
-<div id="title">CHHAYA · cinematic world preview</div>
+<div id="zone">JALMANDAL · 2.1 × 2.1 km Sacred Open World</div>
+<div id="title">MADE WITH SHIVAI · @Shivam_gupta0310</div>
 <div id="toast"></div>
-<div id="lock">click to enter · WASD move · mouse look · Shift sprint · F lamp · 1–8 weather beat · V lake tour · Space jump</div>
-<div id="hud"><span id="beat">A — ARRIVAL</span><span id="hint"></span></div>
+<div id="lock">Click to explore manually · WASD move · Shift sprint · B boat · M shrines · V auto-play</div>
+<div id="hud">
+  <div id="hud-left">
+    <span id="beat">A — BLUE HOUR · ARRIVAL</span>
+    <span id="hint">Auto-play tour active</span>
+  </div>
+  <div id="controls">
+    <button id="btn-auto" class="btn active" type="button">⏸ Auto-Play</button>
+    <button id="btn-next" class="btn" type="button">⏭ Next Shrine</button>
+    <button id="btn-boat" class="btn" type="button">Boat</button>
+    <button id="btn-beat" class="btn" type="button">Weather</button>
+    <button id="btn-lamp" class="btn" type="button">Lamp</button>
+  </div>
+</div>
+<div id="loading">
+  <div id="load-title">JALMANDAL</div>
+  <div id="load-sub">Loading 2.1 × 2.1 km world…</div>
+  <div id="load-note">49 terrain chunks · 7 colossal sacred monuments · Auto-Play tour starts automatically</div>
+</div>
 <div id="err"></div>
 <script type="module" src="./app.js"></script>
 </body>
