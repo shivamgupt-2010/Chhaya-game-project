@@ -2,6 +2,7 @@
 // Drowned caldera-lake city at blue hour: heavy SSAO, PMREM IBL, depth/caustic/foam water, rain, mist, god-rays, rigged guardian.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { createFaunaSystem } from './fauna.js';
 
 // ------------------------------------------------------------------ height-aware exponential fog (lake mist hugs the water, cliffs rise out of it)
 THREE.ShaderChunk.fog_pars_vertex = `#ifdef USE_FOG
@@ -629,7 +630,7 @@ function resolveCollisions(px, pz, py, radius = 0.38) {
 
 // ------------------------------------------------------------------ world state
 const world = { props: [], lights: [], zones: [], colliders: [], decks: [], falls: [], scatter: {}, wheels: [], spawn: { x: 0, z: 132.6, yaw: 0 }, water: { y: 0 } };
-let waterMesh = null, terrainCore = null;
+let waterMesh = null, terrainCore = null, fauna = null;
 const waterU = {
   uTime: { value: 0 }, uFogD: { value: 0.0026 }, uCam: { value: new THREE.Vector3() },
   uSunDir: { value: new THREE.Vector3(0, 0.3, -1) }, uSunCol: { value: new THREE.Color('#ffb078') },
@@ -1378,7 +1379,7 @@ const SHOTS = {
   sanctum:         { cam: [13, 3.8, -70], look: [0, 4.4, -93], state: 'E', fov: 64 },
   sanctum_wide:    { cam: [38, 12, -58], look: [0, 3.2, -92], state: 'E', fov: 60 },
   sunken:          { cam: [-48, 4.8, -88], look: [-72, 6.2, -106], state: 'E', fov: 62 },
-  bazaar_flooded:  { cam: [-96, 3.8, 42], look: [-74, 2.2, 22], state: 'F', fov: 64 },
+  bazaar_flooded:  { cam: [-98, 4.2, 26], look: [-72, 2.5, 22], state: 'F', fov: 64 },
   sunken_submerged:{ cam: [-53, 2.8, -96], look: [-72, 4.5, -106], state: 'E', fov: 64 },
   mill:            { cam: [70, 6.2, -4], look: [90, 4.8, -26], state: 'G', fov: 62 },
   village:         { cam: [110, 15.0, 98.2], look: [82, 13.8, 97.6], state: 'B', fov: 62 },
@@ -1500,6 +1501,7 @@ function updateWorld(dt, t) {
   postUniforms.uFlash.value = flash;
   postUniforms.uAO.value = AO_ON ? (0.58 + 0.10 * Math.min(1.2, cur.mist)) : 0.0;
   lamp.intensity = lampOn ? 24 : 0;
+  if (fauna) fauna.update(dt, t, camera.position, stateKey, cur.wind, cur.rain);
   updateBirds(t);
   updateLights(dt, t);
 }
@@ -1584,6 +1586,14 @@ function bindInput() {
     e.stopPropagation();
     lampOn = !lampOn; syncHudButtons();
     showToast('Lamp ' + (lampOn ? 'on' : 'off'), 1.1);
+  });
+  $('#btn-sound')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (!fauna) return;
+    const on = fauna.toggleSound();
+    e.currentTarget.textContent = on ? '🔊 Sound' : '🔇 Sound';
+    e.currentTarget.classList.toggle('active', on);
+    showToast(on ? 'Spatial audio ON (wind, waterfalls, bells, frogs, crickets, peafowl)' : 'Audio muted', 2.4);
   });
   syncHudButtons();
   document.addEventListener('mousemove', e => {
@@ -1691,6 +1701,7 @@ function bindInput() {
     window.__STATUS = 'lights';
     buildLights();
     buildBirds();
+    fauna = createFaunaSystem(THREE, scene);
     await buildWheels();
     await loadGuardian();
     bindInput();
